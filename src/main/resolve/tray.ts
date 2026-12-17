@@ -36,6 +36,8 @@ import { is } from '@electron-toolkit/utils'
 import { join } from 'path'
 import { applyTheme } from './theme'
 import { t } from '../utils/i18n'
+import { memberEndsDirect } from '../noctur/route-end'
+import { memberDelay } from '../../shared/member-delay'
 import { getMixedPort } from '../core/factory'
 
 export let tray: Tray | null = null
@@ -168,15 +170,20 @@ export const buildContextMenu = async (): Promise<Menu> => {
       const groups = await mihomoGroups()
       groupsMenu = groups.map((group) => {
         const currentProxy = group.all.find((proxy) => proxy.name === group.now)
-        const delay = currentProxy?.history.length
-          ? currentProxy.history[currentProxy.history.length - 1].delay
-          : -1
-        const displayDelay = formatDelayText(delay)
+        // Noctur: for a selection that is a group, the newer of its own result and its server's
+        // (shared/member-delay.ts).
+        const delay = currentProxy ? memberDelay(currentProxy) : -1
+        // Noctur: a selection that ends on the direct connection shows "Direct", as on Home
+        // (noctur/route-end.ts).
+        const displayDelay =
+          currentProxy && memberEndsDirect(currentProxy) ? t('tray.directRoute') : formatDelayText(delay)
+        // macOS shows the sublabel under the group name: the selected server and its latency
+        const groupSublabel = [group.now, displayDelay].filter(Boolean).join(' · ')
 
         return {
           id: group.name,
           label: group.name,
-          sublabel: displayDelay,
+          sublabel: groupSublabel,
           type: 'submenu',
           submenu: [
             {
@@ -194,10 +201,10 @@ export const buildContextMenu = async (): Promise<Menu> => {
             },
             { type: 'separator' },
             ...group.all.map((proxy) => {
-              const proxyDelay = proxy.history.length
-                ? proxy.history[proxy.history.length - 1].delay
-                : -1
-              const proxyDisplayDelay = formatDelayText(proxyDelay)
+              const proxyDelay = memberDelay(proxy)
+              const proxyDisplayDelay = memberEndsDirect(proxy)
+                ? t('tray.directRoute')
+                : formatDelayText(proxyDelay)
               return {
                 id: proxy.name,
                 label: proxy.name,

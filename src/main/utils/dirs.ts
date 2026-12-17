@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync } from 'fs'
 import { app } from 'electron'
 import path from 'path'
 import os from 'os'
-import { execSync } from 'child_process'
+import { exec } from 'child_process'
+import { promisify } from 'util'
 import { getAppConfigSync } from '../config/app'
 import { checkCorePermissionSync } from '../core/manager'
 import { t } from './i18n'
@@ -152,6 +153,16 @@ export function controledMihomoConfigPath(): string {
   return path.join(dataDir(), 'mihomo.yaml')
 }
 
+// Noctur: the last delay of each server (noctur/delay-cache.ts).
+export function delayCachePath(): string {
+  return path.join(dataDir(), 'delays.json')
+}
+
+// Noctur: the last Proxy IP result of each server (noctur/address-cache.ts).
+export function addressCachePath(): string {
+  return path.join(dataDir(), 'addresses.json')
+}
+
 export function profileConfigPath(): string {
   return path.join(dataDir(), 'profile.yaml')
 }
@@ -202,18 +213,27 @@ export function rulePath(id: string): string {
   return path.join(rulesDir(), `${id}.yaml`)
 }
 
-function hasCommand(command: string): boolean {
+// Noctur: the search runs its commands without blocking the main process; a slow `brew` or
+// `where` call froze the window and the menu bar menu while it ran (after Sparkle 23d89d97).
+const execAsync = promisify(exec)
+
+async function run(command: string): Promise<string> {
+  const { stdout } = await execAsync(command, { encoding: 'utf8', windowsHide: true })
+  return stdout.trim()
+}
+
+async function hasCommand(command: string): Promise<boolean> {
   try {
     const isWin = process.platform === 'win32'
     const whichCmd = isWin ? 'where' : 'which'
-    execSync(`${whichCmd} ${command}`, { encoding: 'utf8', stdio: 'pipe' })
+    await run(`${whichCmd} ${command}`)
     return true
   } catch (error) {
     return false
   }
 }
 
-export function findSystemMihomo(): string[] {
+export async function findSystemMihomo(): Promise<string[]> {
   const isWin = process.platform === 'win32'
   const isLinux = process.platform === 'linux'
   const isMac = process.platform === 'darwin'
@@ -223,7 +243,7 @@ export function findSystemMihomo(): string[] {
   for (const name of searchNames) {
     try {
       const command = isWin ? 'where' : 'which'
-      const result = execSync(`${command} ${name}`, { encoding: 'utf8' }).trim()
+      const result = await run(`${command} ${name}`)
       if (result) {
         const paths = result.split('\n').filter((p) => p && existsSync(p))
         for (const p of paths) {
@@ -267,12 +287,10 @@ export function findSystemMihomo(): string[] {
 
   if (isMac || isLinux) {
     // Homebrew
-    if (hasCommand('brew')) {
+    if (await hasCommand('brew')) {
       for (const name of searchNames) {
         try {
-          const result = execSync(`brew --prefix ${name} 2>/dev/null`, {
-            encoding: 'utf8'
-          }).trim()
+          const result = await run(`brew --prefix ${name} 2>/dev/null`)
           if (result) {
             const binPath = path.join(result, 'bin', name)
             if (existsSync(binPath) && !foundPaths.includes(binPath)) {
@@ -288,12 +306,10 @@ export function findSystemMihomo(): string[] {
 
   if (isLinux) {
     // apt/dpkg (Debian/Ubuntu)
-    if (hasCommand('dpkg')) {
+    if (await hasCommand('dpkg')) {
       for (const name of searchNames) {
         try {
-          const result = execSync(`dpkg -L ${name} 2>/dev/null | grep bin/${name}$`, {
-            encoding: 'utf8'
-          }).trim()
+          const result = await run(`dpkg -L ${name} 2>/dev/null | grep bin/${name}$`)
           if (result) {
             const paths = result.split('\n').filter((p) => p && existsSync(p))
             for (const p of paths) {
@@ -309,12 +325,10 @@ export function findSystemMihomo(): string[] {
     }
 
     // rpm/yum (RedHat/CentOS/Fedora)
-    if (hasCommand('rpm')) {
+    if (await hasCommand('rpm')) {
       for (const name of searchNames) {
         try {
-          const result = execSync(`rpm -ql ${name} 2>/dev/null | grep bin/${name}$`, {
-            encoding: 'utf8'
-          }).trim()
+          const result = await run(`rpm -ql ${name} 2>/dev/null | grep bin/${name}$`)
           if (result) {
             const paths = result.split('\n').filter((p) => p && existsSync(p))
             for (const p of paths) {
@@ -330,12 +344,10 @@ export function findSystemMihomo(): string[] {
     }
 
     // pacman (Arch Linux)
-    if (hasCommand('pacman')) {
+    if (await hasCommand('pacman')) {
       for (const name of searchNames) {
         try {
-          const result = execSync(`pacman -Ql ${name} 2>/dev/null | grep bin/${name}$`, {
-            encoding: 'utf8'
-          }).trim()
+          const result = await run(`pacman -Ql ${name} 2>/dev/null | grep bin/${name}$`)
           if (result) {
             const paths = result
               .split('\n')
@@ -356,10 +368,10 @@ export function findSystemMihomo(): string[] {
 
   if (isWin) {
     // Scoop
-    if (hasCommand('scoop')) {
+    if (await hasCommand('scoop')) {
       for (const name of searchNames) {
         try {
-          const result = execSync(`scoop which ${name} 2>nul`, { encoding: 'utf8' }).trim()
+          const result = await run(`scoop which ${name} 2>nul`)
           if (result && existsSync(result) && !foundPaths.includes(result)) {
             foundPaths.push(result)
           }

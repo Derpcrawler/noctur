@@ -1,9 +1,11 @@
 // The core lifecycle through the production callers: the real startCore, stopCore and
 // mihomoHotReloadConfig run against a fake core process whose stdout the test writes. Startup
-// settles for a silent core, a spawn error and an exit. After each successful hot reload the window
+// settles for a silent core, a spawn error and an exit. The window is told about every core start,
+// restarts included, so it can start its delays over. After each successful hot reload the window
 // is told to refresh groups and rules once that reload's providers have started, and a failed
 // reload announces nothing. A config naming a core that is not shipped starts the built-in one. A
-// missing core file and a config the core refuses are reported as such.
+// missing core file and a config the core refuses are reported as such. A TUN the core could not start
+// is tried once more and then turned off with a message.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import { PassThrough } from 'stream'
@@ -43,6 +45,7 @@ const s = vi.hoisted(() => ({
   cores: [] as unknown[],
   sent: [] as string[],
   errors: [] as string[],
+  messages: [] as string[],
   puts: [] as string[],
   putFails: false,
   // The controller's error body for a config it refuses (axios rejects with the response body).
@@ -52,6 +55,9 @@ const s = vi.hoisted(() => ({
   heldPuts: [] as { resolve: () => void; reject: (e: Error) => void }[],
   apiUp: true,
   runtime: {} as Record<string, unknown>,
+  // tun.enable as the core reports it after each config it applies; the last value stays.
+  coreTun: [] as boolean[],
+  tunPatches: [] as unknown[],
   appConfig: {} as Record<string, unknown>,
   exitDelayMs: 0
 }))
@@ -84,8 +90,9 @@ vi.mock('child_process', async (orig) => {
 })
 vi.mock('../src/main/index', () => ({
   mainWindow: { webContents: { send: (ch: string) => s.sent.push(ch) } },
-  showError: (title: string) => {
+  showError: (title: string, message: string) => {
     s.errors.push(title)
+    s.messages.push(message)
   }
 }))
 vi.mock('../src/main/config', () => ({
@@ -95,7 +102,10 @@ vi.mock('../src/main/config', () => ({
   patchAppConfig: async (patch: Record<string, unknown>) => {
     Object.assign(s.appConfig, patch)
   },
-  patchControledMihomoConfig: async () => {}
+  patchControledMihomoConfig: async (patch: { tun?: { enable?: boolean } }) => {
+    s.tunPatches.push(patch.tun?.enable)
+    s.runtime = { ...s.runtime, tun: patch.tun }
+  }
 }))
 vi.mock('../src/main/core/factory', () => ({
   generateProfile: async () => ({ logLevel: 'info' }),
@@ -144,6 +154,7 @@ vi.mock('axios', () => ({
       interceptors: { response: { use: () => {} } },
       put: async (url: string) => {
         s.puts.push(url)
+        if (s.coreTun.length > 1) s.coreTun.shift()
         if (s.holdPuts) {
           await new Promise<void>((resolve, reject) => s.heldPuts.push({ resolve, reject }))
           return {}
@@ -153,11 +164,11 @@ vi.mock('axios', () => ({
         return {}
       },
       patch: async () => ({}),
-      get: async () => ({})
+      get: async () => ({ tun: { enable: s.coreTun[0] } })
     })
   }
 }))
-vi.mock('../src/main/resolve/tray', () => ({ tray: null }))
+vi.mock('../src/main/resolve/tray', () => ({ tray: null, updateTrayIcon: async () => {} }))
 vi.mock('../src/main/resolve/floatingWindow', () => ({ floatingWindow: null }))
 vi.mock('../src/main/sys/sysproxy', () => ({ triggerSysProxy: async () => {}, disableSysProxy: async () => {} }))
 vi.mock('../src/main/service/api', () => ({ setSysDns: async () => {} }))
@@ -165,6 +176,7 @@ vi.mock('../src/main/utils/i18n', () => ({ t: (k: string) => k }))
 
 const manager = await import('../src/main/core/manager')
 const { mihomoHotReloadConfig } = await import('../src/main/core/mihomoApi')
+const { TUN_CHECK } = await import('../src/main/noctur/tun-check')
 
 const LISTEN = 'level=info msg="RESTful API unix listening at: /tmp/a.sock"\n'
 const DEFAULT = 'level=info msg="Start initial compatible provider default"\n'
@@ -200,6 +212,11 @@ beforeEach(async () => {
   s.heldPuts = []
   s.apiUp = true
   s.runtime = {}
+  s.coreTun = []
+  s.tunPatches = []
+  s.errors = []
+  s.messages = []
+  TUN_CHECK.retryMs = 10
   if (manager.STARTUP_LIMITS) Object.assign(manager.STARTUP_LIMITS, { controllerMs: 30_000, providersMs: 30_000, apiTries: 3 })
 })
 
@@ -248,6 +265,16 @@ describe('startCore', () => {
   it('reports a missing core file as missing, not as a failed config check', async () => {
     s.corePath = join(s.dir, 'quarantined-mihomo')
     await expect(manager.startCore()).rejects.toThrow(/tray\.coreMissing/)
+  })
+
+  it('tells the window about a restart as well as the first start', async () => {
+    const start = manager.startCore()
+    ;(await spawned()).stdout.write(LISTEN + DEFAULT)
+    ;(await start).forEach((ready) => ready.catch(() => {}))
+    const restart = manager.restartCore()
+    ;(await spawned()).stdout.write(LISTEN + DEFAULT)
+    await restart
+    expect(s.sent.filter((c) => c === 'core-started').length).toBe(2)
   })
 
   it('becomes ready with controller and provider lines in one chunk', async () => {
@@ -304,6 +331,109 @@ describe('hot reload', () => {
     core.stdout.write(DEFAULT)
     await sleep(20)
     expect(refreshes()).toBe(1)
+  })
+})
+
+// The core keeps running without a TUN it could not start and answers the reload as successful, so
+// without a check the app shows Connected while traffic goes out directly.
+describe('a TUN the core could not start', () => {
+  const busy = 'level=error msg="Start TUN listening error: configure tun interface: device or resource busy"\n'
+
+  async function running(): Promise<FakeCore> {
+    const start = manager.startCore()
+    const core = await spawned()
+    core.stdout.write(LISTEN + DEFAULT)
+    await Promise.all(await start)
+    return core
+  }
+
+  it('is turned off with the reason after a reload and one retry', async () => {
+    const core = await running()
+    s.runtime = { tun: { enable: true } }
+    s.coreTun = [false]
+    TUN_CHECK.retryMs = 60
+    const reload = mihomoHotReloadConfig()
+    await sleep(20)
+    core.stdout.write(busy)
+    await reload
+    expect(s.puts.length).toBe(2)
+    expect(s.tunPatches).toEqual([false])
+    expect(s.errors).toEqual(['tray.tunOffTitle'])
+    expect(s.messages[0]).toBe('tray.tunOff\nconfigure tun interface: device or resource busy')
+  })
+
+  it('is turned off after a core start', async () => {
+    s.runtime = { tun: { enable: true } }
+    s.coreTun = [false]
+    await running()
+    expect(s.tunPatches).toEqual([false])
+    expect(s.errors).toEqual(['tray.tunOffTitle'])
+  })
+
+  // The core has no root (macOS, a broken permission grant): the start's own promise reports it,
+  // and the first start at launch only logged that, so the TUN went off with no message.
+  const denied =
+    'level=error msg="Start TUN listening error: configure tun interface: Connect: operation not permitted"\n'
+
+  it('is turned off with a message when the core may not create it', async () => {
+    const start = manager.startCore()
+    const core = await spawned()
+    core.stdout.write(LISTEN + denied)
+    const [ready] = await start
+    await ready.catch(() => {})
+    expect(s.tunPatches).toEqual([false])
+    expect(s.errors).toEqual(['tray.tunOffTitle'])
+    expect(s.messages).toEqual(['tray.tunStartFailed'])
+  })
+
+  it('reports a TUN the core may not create once on a restart', async () => {
+    await running()
+    const restart = manager.restartCore()
+    const core = await spawned()
+    core.stdout.write(LISTEN + denied)
+    await restart
+    expect(s.errors).toEqual(['tray.tunOffTitle'])
+  })
+
+  it('stays on when the retry starts it', async () => {
+    await running()
+    s.runtime = { tun: { enable: true } }
+    s.coreTun = [true, false, true] // the reload fails to start it, the retry does
+    await mihomoHotReloadConfig()
+    expect(s.puts.length).toBe(2)
+    expect(s.tunPatches).toEqual([])
+    expect(s.errors).toEqual([])
+  })
+
+  it('is left alone when the user disconnects before the retry', async () => {
+    await running()
+    s.runtime = { tun: { enable: true } }
+    s.coreTun = [false]
+    TUN_CHECK.retryMs = 60
+    const reload = mihomoHotReloadConfig()
+    await sleep(20)
+    s.runtime = { tun: { enable: false } }
+    await reload
+    expect(s.puts.length).toBe(1)
+    expect(s.errors).toEqual([])
+  })
+
+  it('is not judged by an older reload while a newer one is being applied', async () => {
+    await running()
+    s.runtime = { tun: { enable: true } }
+    s.coreTun = [false]
+    TUN_CHECK.retryMs = 60
+    const first = mihomoHotReloadConfig()
+    await sleep(20)
+    s.holdPuts = true // the core is busy with the newer config and has no TUN meanwhile
+    const second = mihomoHotReloadConfig()
+    await sleep(100)
+    expect(s.puts.length).toBe(2)
+    s.coreTun = [true]
+    s.heldPuts.forEach((put) => put.resolve())
+    await Promise.all([first, second])
+    expect(s.tunPatches).toEqual([])
+    expect(s.errors).toEqual([])
   })
 })
 

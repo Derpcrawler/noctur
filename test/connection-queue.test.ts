@@ -1,7 +1,9 @@
 // Connect, Disconnect and method changes from Home, the menu bar and Settings share one queue
 // (src/main/noctur/connection.ts). Runs the real module with the config, core reload and system
-// proxy calls recorded in memory; nothing reaches the OS.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+// proxy calls recorded in memory; nothing reaches the OS. The generated config depends on whether the
+// TUN is on (on macOS its DNS servers), so every TUN change ends with the core reloading it. The time
+// the connection came up is kept here for Home's timer.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Op = Record<string, unknown> | string
 
@@ -9,6 +11,7 @@ const s = vi.hoisted(() => ({
   app: {} as Record<string, unknown>,
   core: {} as Record<string, unknown>,
   ops: [] as (Record<string, unknown> | string)[],
+  tunFails: false,
   holdCorePatch: null as null | { entered: () => void; gate: Promise<void> },
   holdProxyOn: null as null | { entered: () => void; gate: Promise<void>; fail?: boolean }
 }))
@@ -43,6 +46,8 @@ vi.mock('../src/main/config', () => ({
 vi.mock('../src/main/core/mihomoApi', () => ({
   mihomoHotReloadConfig: async () => {
     s.ops.push('reload')
+    // What noctur/tun-check.ts does when the core cannot start the TUN.
+    if (s.tunFails && (s.core.tun as { enable?: boolean })?.enable) s.core.tun = { enable: false }
   }
 }))
 vi.mock('../src/main/sys/sysproxy', () => ({
@@ -61,7 +66,8 @@ vi.mock('../src/main/index', () => ({ mainWindow: null }))
 vi.mock('../src/main/resolve/floatingWindow', () => ({ floatingWindow: null }))
 vi.mock('../src/main/utils/i18n', () => ({ t: (k: string) => k }))
 
-import { changeConnectionMethod, setConnected } from '../src/main/noctur/connection'
+import { changeConnectionMethod, setConnected, setMethodEnabled } from '../src/main/noctur/connection'
+import { connectedSince } from '../src/main/noctur/connected-since'
 
 function hold(): { entered: Promise<void>; release: () => void; spec: { entered: () => void; gate: Promise<void> } } {
   let entered!: () => void
@@ -70,6 +76,11 @@ function hold(): { entered: Promise<void>; release: () => void; spec: { entered:
   const gate = new Promise<void>((r) => (release = r))
   return { entered: enteredP, release, spec: { entered, gate } }
 }
+
+// Where the TUN was switched on or off, and where the core reloaded its config.
+const tunPatch = (): number =>
+  s.ops.findIndex((o: Op) => typeof o === 'object' && (o.core as { tun?: unknown })?.tun !== undefined)
+const reloads = (): number[] => s.ops.flatMap((o, i) => (o === 'reload' ? [i] : []))
 
 // Anything turned on after the given point: the system proxy or TUN.
 const turnedOnAfter = (index: number): boolean =>
@@ -83,11 +94,21 @@ beforeEach(() => {
   s.app = { mainSwitchMode: 'tun', proxyMode: false, sysProxy: { enable: true, mode: 'manual' } }
   s.core = { tun: { enable: true }, dns: { enable: true }, 'mixed-port': 7897 }
   s.ops = []
+  s.tunFails = false
   s.holdCorePatch = null
   s.holdProxyOn = null
 })
 
 describe('connection queue', () => {
+  it('System Proxy comes back when the core cannot start the TUN it is changed to', async () => {
+    s.app = { mainSwitchMode: 'sysproxy', proxyMode: true, sysProxy: { enable: true, mode: 'manual' } }
+    s.core = { tun: { enable: false }, 'mixed-port': 7897 }
+    s.tunFails = true
+    await changeConnectionMethod('tun')
+    expect(s.app.proxyMode).toBe(true)
+    expect(s.app.mainSwitchMode).toBe('sysproxy')
+  })
+
   it('a Disconnect during a method change leaves the connection off', async () => {
     const h = hold()
     s.holdCorePatch = h.spec // the change's first step, turning TUN off, waits (DNS restore)
@@ -125,5 +146,55 @@ describe('connection queue', () => {
     expect((s.core.tun as { enable: boolean }).enable).toBe(true)
     expect(s.app.mainSwitchMode).toBe('tun')
     expect(s.ops).toEqual([])
+  })
+
+  it('reloads the config once, after the TUN is on, when a connection moves from System Proxy to TUN', async () => {
+    s.app = { mainSwitchMode: 'sysproxy', proxyMode: true, sysProxy: { enable: true, mode: 'manual' } }
+    s.core = { tun: { enable: false }, 'mixed-port': 7897 }
+    await changeConnectionMethod('tun')
+    expect((s.core.tun as { enable: boolean }).enable).toBe(true)
+    expect(reloads()).toHaveLength(1)
+    expect(reloads()[0]).toBeGreaterThan(tunPatch())
+  })
+
+  it('reloads the config after the TUN switch in Settings, on and off', async () => {
+    s.core = { tun: { enable: false }, 'mixed-port': 7897 }
+    await setMethodEnabled('tun', true)
+    expect(reloads()).toHaveLength(1)
+    expect(reloads()[0]).toBeGreaterThan(tunPatch())
+    s.ops = []
+    await setMethodEnabled('tun', false)
+    expect(reloads()).toHaveLength(1)
+    expect(reloads()[0]).toBeGreaterThan(tunPatch())
+  })
+})
+
+describe('connected time', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    s.core = { tun: { enable: false }, 'mixed-port': 7897 }
+    await setConnected(false)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('starts again at each new connection', async () => {
+    vi.setSystemTime(1_000)
+    await setConnected(true)
+    expect(connectedSince()).toBe(1_000)
+    vi.setSystemTime(2_000)
+    await setConnected(false)
+    expect(connectedSince()).toBeNull()
+    vi.setSystemTime(3_000)
+    await setConnected(true)
+    expect(connectedSince()).toBe(3_000)
+  })
+
+  it('keeps its start through a change of method while connected', async () => {
+    vi.setSystemTime(1_000)
+    await setConnected(true)
+    vi.setSystemTime(2_000)
+    await changeConnectionMethod('sysproxy')
+    expect(s.app.proxyMode).toBe(true)
+    expect(connectedSince()).toBe(1_000)
   })
 })

@@ -6,7 +6,9 @@ import { resolve } from 'path'
 export default defineConfig({
   resolve: {
     alias: {
-      electron: resolve(__dirname, 'test/mocks/electron.ts')
+      electron: resolve(__dirname, 'test/mocks/electron.ts'),
+      // Window code tested without a window (its IPC is mocked per test).
+      '@renderer': resolve(__dirname, 'src/renderer/src')
     }
   },
   test: {

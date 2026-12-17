@@ -74,12 +74,13 @@ interface AppConfig {
   useWindowFrame: boolean
   proxyInTray: boolean
   appTheme: AppTheme
-  // Noctur skin, 'noctur' or 'void' (src/renderer/src/noctur/palettes.ts)
+  // Noctur skin, 'eclipse' (the default), 'noctur' or 'void' (src/renderer/src/noctur/palettes.ts)
   palette?: string
   // Noctur: the window background (unset: gradient)
   background?: 'gradient' | 'flat'
-  // Noctur: draw the moving background as a grid of dots (unset: off)
-  backgroundDots?: boolean
+  // Noctur: liquid glass on the controls and cards over the moving background (unset: on); off, with
+  // Plain, or without WebGL 2, the skin's frosted CSS look
+  liquidGlass?: boolean
   // Noctur: icons next to the sidebar items (unset: on)
   navIcons?: boolean
   // Noctur: frames per second of the moving background (unset: 24)
@@ -164,7 +165,6 @@ interface ProfileItem {
   supportUrl?: string
   globalMode?: boolean
   expandProxyGroups?: boolean
-  customCss?: string
 }
 
 interface SubscriptionUserInfo {

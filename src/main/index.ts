@@ -17,7 +17,7 @@ import {
   shell
 } from 'electron'
 import { addProfileItem, getAppConfig, patchControledMihomoConfig } from './config'
-import { forceKillCore, quitWithoutCore, startCore, stopCore } from './core/manager'
+import { coreRun, forceKillCore, quitWithoutCore, startCore, stopCore } from './core/manager'
 import { triggerSysProxy } from './sys/sysproxy'
 import icon from '../../resources/icon.png?asset'
 import { createTray } from './resolve/tray'
@@ -26,12 +26,16 @@ import { init } from './utils/init'
 import path, { join } from 'path'
 import { initShortcut } from './resolve/shortcut'
 import { execSync, spawn } from 'child_process'
-import { createElevateTaskSync, ELEVATE_TASK } from './sys/misc'
+import { createElevateTaskSync, ELEVATE_TASK, syncTaskLauncherSync } from './sys/misc'
 import { initProfileUpdater } from './core/profileUpdater'
 import { appendFileSync, existsSync, writeFileSync } from 'fs'
-import { exePath, logPath, taskDir } from './utils/dirs'
+import { addressCachePath, delayCachePath, exePath, logPath, taskDir } from './utils/dirs'
+import { loadDelayCache } from './noctur/delay-cache'
+import { loadAddressCache } from './noctur/address-cache'
+import { saveKeptFilesNow } from './noctur/saved-file'
 import { afterPidFromArgv, waitForPidExit } from './noctur/admin-relaunch'
 import { createShowGate, ShowGate } from './noctur/window-show'
+import { materialOptions, materialSupported } from './noctur/window-material'
 import { watchSessionEnd } from './noctur/session-end'
 import { hasTrayHost } from './noctur/tray-host'
 import { shutdownAndExit } from './noctur/shutdown-sequence'
@@ -41,9 +45,16 @@ import { showFloatingWindow } from './resolve/floatingWindow'
 import { getAppConfigSync } from './config/app'
 import { declineElevation, ELEVATION_DECLINED_ARG } from './utils/elevation'
 import { t } from './utils/i18n'
+import { decodeHeaderText } from './utils/headers'
 import { isHttpUrl } from './utils/url'
 import { showCoreError } from './noctur/core-errors'
-import { deliverError, windowLoading } from './noctur/pending-errors'
+import {
+  deliverError,
+  sendPendingErrors,
+  watchWindowLoads,
+  windowSeen
+} from './noctur/pending-errors'
+import { noticeError } from './noctur/error-notice'
 
 
 let quitTimeout: NodeJS.Timeout | null = null
@@ -59,16 +70,22 @@ export function setNeedsFirstRunAdmin(value: boolean): void {
  * Falls back to system dialog if the window is not available.
  */
 // Noctur: supportUrl adds the subscription's support link to the error (noctur/core-errors.ts).
-// Errors raised before the window listens are kept until it asks (noctur/pending-errors.ts).
+// Errors raised before the window listens, or while it is not in front, are kept until it asks or
+// comes to the front (noctur/pending-errors.ts), and the latter also go to the system's
+// notifications (noctur/error-notice.ts). The error box is left for a system without notifications.
 export function showError(title: string, message: string, supportUrl?: string): void {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    const window = mainWindow
-    deliverError({ title, message, supportUrl }, (e) =>
-      window.webContents.send('showError', e.title, e.message, e.supportUrl)
-    )
-  } else {
-    dialog.showErrorBox(title, message)
-  }
+  const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
+  const seen = !!window && windowSeen(window)
+  const error = { title, message, supportUrl }
+  deliverError(
+    error,
+    (e) => window?.webContents.send('showError', e.title, e.message, e.supportUrl),
+    seen
+  )
+  const notified = noticeError(error, seen, () => {
+    showMainWindow().catch(() => {})
+  })
+  if (!window && !notified) dialog.showErrorBox(title, message)
 }
 let pendingDeepLink: string | null = null
 let isCreatingWindow = false
@@ -111,6 +128,16 @@ const syncConfig = getAppConfigSync()
 // Set when the previous instance relaunched us after the user dismissed the UAC prompt:
 // the refusal is not in the config yet, so honour it from the command line for this run.
 const elevationDeclinedByArg = process.argv.includes(ELEVATION_DECLINED_ARG)
+
+// The logon task runs the launcher in every permission mode, also when the elevation task below is
+// not set up (service mode, elevation declined), so the copy is refreshed on every start.
+if (process.platform === 'win32' && !is.dev) {
+  try {
+    syncTaskLauncherSync()
+  } catch {
+    // The launcher that started this process may still be running; the next start copies it.
+  }
+}
 
 if (
   process.platform === 'win32' &&
@@ -183,6 +210,13 @@ if (process.platform === 'linux') {
   app.relaunch = customRelaunch
 }
 
+// Noctur: on an HDR display Chromium switches the window to HDR output while some content asks for
+// it, and Windows then shows the whole window brighter (Home and Proxy Groups, not the other pages).
+// Noctur has no HDR content, so it always renders in sRGB.
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('force-color-profile', 'srgb')
+}
+
 if (process.platform === 'win32' && !exePath().startsWith('C')) {
   // https://github.com/electron/electron/issues/43278
   // https://github.com/electron/electron/issues/36698
@@ -231,7 +265,11 @@ const shutdownSteps = {
   disableSystemProxy: () => triggerSysProxy(false, false),
   stopCore: () => stopCore(),
   killCore: () => forceKillCore(),
-  exit: () => app.exit(),
+  // Noctur: the caches kept in files are written before the exit (noctur/saved-file.ts).
+  exit: () => {
+    saveKeptFilesNow()
+    app.exit()
+  },
   log: (line: string) => {
     try {
       appendFileSync(logPath(), line)
@@ -335,9 +373,14 @@ app.whenReady().then(async () => {
   }
   const { showFloatingWindow: showFloating = false, disableTray = false } = appConfig
   registerIpcMainHandlers()
+  // Noctur: the saved delays and Proxy IP results, read in the background (noctur/delay-cache.ts,
+  // noctur/address-cache.ts).
+  void loadDelayCache(delayCachePath())
+  void loadAddressCache(addressCachePath())
   watchSessionEnd(async () => {
     triggerSysProxy(false, false)
     await stopCore()
+    saveKeptFilesNow()
   })
   void carryAstraAutostart()
   reportAstraMove()
@@ -396,8 +439,10 @@ app.whenReady().then(async () => {
 
   await Promise.all([coreStartPromise])
 
+  // Noctur: startCore announces each start itself; this repeats the first one for a window that
+  // was not listening yet. The window ignores a start number it has already seen.
   if (coreStarted) {
-    mainWindow?.webContents.send('core-started')
+    mainWindow?.webContents.send('core-started', coreRun())
   }
 
   if (needsFirstRunAdmin) {
@@ -467,12 +512,7 @@ async function showProfileInstallConfirm(url: string, name?: string | null): Pro
       })
 
       if (response.headers['profile-title']) {
-        const titleValue = response.headers['profile-title']
-        if (titleValue.startsWith('base64:')) {
-          extractedName = Buffer.from(titleValue.slice(7), 'base64').toString('utf-8')
-        } else {
-          extractedName = titleValue
-        }
+        extractedName = decodeHeaderText(response.headers['profile-title'])
       } else {
         if (response.headers['content-disposition']) {
           extractedName = parseFilename(response.headers['content-disposition'])
@@ -530,6 +570,7 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
   try {
     const config = appConfig ?? (await getAppConfig())
     const { useWindowFrame = process.platform === 'linux' } = config
+    const windowBase = nativeTheme.shouldUseDarkColors ? '#050812' : '#f5f7fb'
 
     const [mainWindowState] = await Promise.all([
       Promise.resolve(
@@ -557,9 +598,12 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
       fullscreenable: false,
       titleBarStyle: useWindowFrame ? 'default' : 'hidden',
       titleBarOverlay: false,
-      // Noctur: the color macOS shows in newly exposed areas during a resize, before the page
-      // repaints. The page then sends the exact palette background (nocturWindowBackground below).
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#050812' : '#f5f7fb',
+      // Noctur: the color Windows and Linux show in newly exposed areas during a resize, before
+      // the page repaints. The page then sends the exact palette background
+      // (nocturWindowBackground below). Where the window has the system material, the base is
+      // clear over it (noctur/window-material.ts).
+      backgroundColor: windowBase,
+      ...materialOptions(),
       // Noctur: same inset as Finder (16.5 pt from the top and left edges).
       ...(process.platform === 'darwin' && !useWindowFrame && FORK.nativeWindowButtons
         ? { trafficLightPosition: { x: 17, y: 17 } }
@@ -603,7 +647,7 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
     ipcMain.removeAllListeners('nocturWindowBackground')
     ipcMain.on('nocturWindowBackground', (_e, color: unknown) => {
       if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return
-      mainWindow?.setBackgroundColor(color)
+      if (!materialSupported) mainWindow?.setBackgroundColor(color)
       if (process.platform === 'win32' && !useWindowFrame && FORK.nativeWindowButtons) {
         mainWindow?.setTitleBarOverlay(winCaptionColors(color))
       }
@@ -667,9 +711,19 @@ export async function createWindow(appConfig?: AppConfig): Promise<void> {
       }
     })
 
+    // Errors raised while the window was not in front (showError).
+    const sendKeptErrors = (): void => {
+      if (createdWindow.isDestroyed() || !windowSeen(createdWindow)) return
+      sendPendingErrors((e) =>
+        createdWindow.webContents.send('showError', e.title, e.message, e.supportUrl)
+      )
+    }
+    mainWindow.on('show', sendKeptErrors)
+    mainWindow.on('restore', sendKeptErrors)
+    mainWindow.on('focus', sendKeptErrors)
+
     // A new page has to ask for kept errors before they are sent to it.
-    windowLoading()
-    mainWindow.webContents.on('did-start-loading', windowLoading)
+    watchWindowLoads(mainWindow.webContents)
     mainWindow.webContents.once('did-finish-load', () => {
       if (pendingDeepLink) {
         const url = pendingDeepLink

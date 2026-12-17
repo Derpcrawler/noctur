@@ -169,6 +169,9 @@ interface ControllerGroupDetail {
   xudp: boolean
   expectedStatus?: string
   fixed?: string
+  // Noctur: on a group listed as a member of another, the server its route ends on
+  // (main/noctur/route-end.ts).
+  routeEnd?: ControllerProxiesDetail
 }
 
 // 自定义 group 内容

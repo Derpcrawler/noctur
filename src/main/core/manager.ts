@@ -19,10 +19,9 @@ import {
   getAppConfig,
   getControledMihomoConfig,
   getProfileConfig,
-  patchAppConfig,
-  patchControledMihomoConfig
+  patchAppConfig
 } from '../config'
-import { app, ipcMain, net } from 'electron'
+import { app, net } from 'electron'
 import {
   startMihomoTraffic,
   startMihomoConnections,
@@ -37,7 +36,10 @@ import {
 } from './mihomoApi'
 import { readFile, rm, writeFile } from 'fs/promises'
 import { promisify } from 'util'
-import { mainWindow } from '..'
+import { mainWindow, showError } from '..'
+import { noteConnection } from '../noctur/connected-since'
+import { beginTunCheck, readTunError, TunPermissionError, turnTunOff } from '../noctur/tun-check'
+import { saveKeptFilesNow } from '../noctur/saved-file'
 import path from 'path'
 import os from 'os'
 import { createWriteStream, existsSync } from 'fs'
@@ -110,15 +112,25 @@ const providerTracker = new ProviderTracker({
   get timeoutMs() {
     return STARTUP_LIMITS.providersMs
   },
+  // Every start and reload meets this here, so it is reported here once: the first start at launch
+  // and a start after the network returns only log a failed start.
   onTunPermissionError: () => {
-    patchControledMihomoConfig({ tun: { enable: false } })
-    mainWindow?.webContents.send('controledMihomoConfigUpdated')
-    ipcMain.emit('updateTrayMenu')
-    return t('tray.tunStartFailed')
+    turnTunOff().catch(() => {})
+    showError(t('tray.tunOffTitle'), t('tray.tunStartFailed'))
+    return new TunPermissionError(t('tray.tunStartFailed'))
   }
 })
 
 let currentWatch: StartupWatch | null = null
+
+// Noctur: core starts whose controller came up, counted so the window can tell a new start from a
+// repeated announcement of the same one.
+let coreRuns = 0
+
+/** The number of the latest core start announced to the window, 0 until the first. */
+export function coreRun(): number {
+  return coreRuns
+}
 
 function notifyProvidersReady(): void {
   mainWindow?.webContents.send('groupsUpdated')
@@ -173,6 +185,7 @@ export async function startCore(detached = false): Promise<Promise<void>[]> {
   await stopCore()
   if (isShuttingDown()) throw new ShutdownInProgress()
   const { ready } = await resetProviderTracking()
+  const checkTun = beginTunCheck()
   const stdout = createWriteStream(logPath(), { flags: 'a' })
   const stderr = createWriteStream(logPath(), { flags: 'a' })
   const env = {
@@ -232,7 +245,10 @@ export async function startCore(detached = false): Promise<Promise<void>[]> {
     platform: process.platform,
     startupTimeoutMs: STARTUP_LIMITS.controllerMs,
     waitForApi,
-    onLine: (line) => providerTracker.feed(line),
+    onLine: (line) => {
+      readTunError(line)
+      providerTracker.feed(line)
+    },
     onEnd: (reason) => providerTracker.failAll(reason),
     onUpdaterFinished: async () => {
       try {
@@ -251,6 +267,10 @@ export async function startCore(detached = false): Promise<Promise<void>[]> {
     providerTracker.failAll(e)
     throw e instanceof Error ? e : `${t('tray.controllerListenError')}:\n${e}`
   }
+  // Noctur: every start tells the window, which then starts over its delays, groups and rules.
+  coreRuns++
+  mainWindow?.webContents.send('core-started', coreRuns)
+  void noteConnection()
   void (async (): Promise<void> => {
     await startMihomoTraffic()
     await startMihomoConnections()
@@ -262,6 +282,8 @@ export async function startCore(detached = false): Promise<Promise<void>[]> {
     ready.then(async () => {
       await new Promise((r) => setTimeout(r, 100))
       notifyProvidersReady()
+      // Before the profile's log level, which can hide the core's reason.
+      await checkTun()
       await applyLogLevel(logLevel)
     })
   ]
@@ -347,8 +369,14 @@ export function restartCore(): Promise<void> {
       if (promises) await Promise.all(promises)
     })
     .catch((e) => {
-      // A restart that meets an accepted quit, or is overtaken by a later one, simply ends.
-      if (e instanceof ShutdownInProgress || e instanceof ProviderWaitCancelled) return
+      // A restart that meets an accepted quit, or is overtaken by a later one, simply ends; a TUN
+      // the core may not create is already reported.
+      if (
+        e instanceof ShutdownInProgress ||
+        e instanceof ProviderWaitCancelled ||
+        e instanceof TunPermissionError
+      )
+        return
       return showCoreError(t('tray.coreStartError'), e)
     })
 }
@@ -366,7 +394,19 @@ export async function keepCoreAlive(): Promise<void> {
 
 export async function quitWithoutCore(): Promise<void> {
   await keepCoreAlive()
+  // Noctur: the caches kept in files are written before the exit (noctur/saved-file.ts).
+  saveKeptFilesNow()
   app.exit()
+}
+
+/**
+ * Noctur: has the core check the config built from the current profile, without touching the running
+ * core. A missing core file is left for the start to report.
+ */
+export async function checkCurrentProfile(): Promise<void> {
+  const { core = 'mihomo' } = await getAppConfig()
+  await generateProfile()
+  if (existsSync(mihomoCorePath(core))) await checkProfile()
 }
 
 async function checkProfile(): Promise<void> {

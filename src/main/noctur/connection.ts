@@ -11,6 +11,7 @@ import {
 import { mihomoHotReloadConfig } from '../core/mihomoApi'
 import { triggerSysProxy } from '../sys/sysproxy'
 import { t } from '../utils/i18n'
+import { noteConnection } from './connected-since'
 import { mainWindow } from '..'
 import { floatingWindow } from '../resolve/floatingWindow'
 
@@ -18,9 +19,12 @@ export type ConnectionMethod = 'tun' | 'sysproxy'
 
 let queue: Promise<unknown> = Promise.resolve()
 
-/** Runs connection work after everything queued before it, one at a time. */
+/**
+ * Runs connection work after everything queued before it, one at a time, then records whether the
+ * connection is on (noctur/connected-since.ts).
+ */
 export function runConnectionTask<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task, task)
+  const run = queue.then(task, task).finally(noteConnection)
   queue = run.catch(() => {})
   return run
 }
@@ -54,7 +58,11 @@ async function isConnected(): Promise<{ method: ConnectionMethod; connected: boo
 
 // Turns one connection method on or off. TUN routes all traffic through mihomo; System Proxy sets
 // the system proxy when the system proxy setting is on. Not queued: callers here hold the queue.
-async function setMethod(method: ConnectionMethod, enable: boolean): Promise<void> {
+// Each change ends with the core reloading the generated config, which depends on both methods
+// (open ports, and on macOS the DNS servers while the TUN is on). With `reload` false a step that
+// turns a method off leaves the reload to the step after it, so a change reloads once; turning
+// System Proxy on always reloads, because the port must be open before the system proxy points at it.
+async function setMethod(method: ConnectionMethod, enable: boolean, reload = true): Promise<void> {
   const { sysProxy, onlyActiveDevice = false } = await getAppConfig()
   const writes = sysProxy?.enable ?? true
   if (method === 'tun') {
@@ -64,6 +72,7 @@ async function setMethod(method: ConnectionMethod, enable: boolean): Promise<voi
       await patchControledMihomoConfig({ tun: { enable } })
     }
     notifyWindows('controledMihomoConfigUpdated')
+    if (reload) await mihomoHotReloadConfig()
   } else {
     if (enable) {
       await patchAppConfig({ proxyMode: true })
@@ -72,7 +81,7 @@ async function setMethod(method: ConnectionMethod, enable: boolean): Promise<voi
     } else {
       if (writes) await triggerSysProxy(false, onlyActiveDevice)
       await patchAppConfig({ proxyMode: false })
-      await mihomoHotReloadConfig()
+      if (reload) await mihomoHotReloadConfig()
     }
     notifyWindows('appConfigUpdated')
   }
@@ -102,15 +111,13 @@ export function setConnected(enable: boolean): Promise<void> {
       const why = await methodUnavailable(method)
       if (why) throw new Error(why)
       await setMethod(method, true)
-      if (method === 'tun') await mihomoHotReloadConfig()
       return
     }
     const { proxyMode = false } = await getAppConfig()
     const { tun } = await getControledMihomoConfig()
-    if (tun?.enable) await setMethod('tun', false)
-    // Turning System Proxy off reloads the core; with TUN alone, reload here.
+    // With both on, turning System Proxy off reloads for both.
+    if (tun?.enable) await setMethod('tun', false, !proxyMode)
     if (proxyMode) await setMethod('sysproxy', false)
-    else if (tun?.enable) await mihomoHotReloadConfig()
   })
 }
 
@@ -130,14 +137,23 @@ export function changeConnectionMethod(to: ConnectionMethod): Promise<void> {
     if (connected && disconnects === seen) {
       const why = await methodUnavailable(to)
       if (why) throw new Error(why)
-      await setMethod(from, false)
+      // The reload comes with the next step: the new method, the old one coming back, or, after a
+      // Disconnect made meanwhile, a reload by itself.
+      await setMethod(from, false, false)
       if (disconnects === seen) {
         try {
           await setMethod(to, true)
+          // The core could not start the TUN; tun-check.ts turned it off and showed why.
+          if (to === 'tun' && disconnects === seen && !(await getControledMihomoConfig()).tun?.enable) {
+            await setMethod(from, true)
+            return
+          }
         } catch (e) {
           if (disconnects === seen) await setMethod(from, true)
           throw e
         }
+      } else {
+        await mihomoHotReloadConfig()
       }
     }
     await patchAppConfig({ mainSwitchMode: to })

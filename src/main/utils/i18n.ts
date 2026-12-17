@@ -24,11 +24,13 @@ const zhCN: LocaleTranslations = {
     enable: '连接',
     disable: '断开',
     systemProxy: '系统代理',
-    virtualNetwork: '虚拟网卡',
+    virtualNetwork: 'TUN',
     outboundMode: '出站模式',
     connection: '连接方式',
     tun: 'TUN',
     proxyNeedsPort: '系统代理需要混合端口：请在设置中设置一个端口。',
+    tunOffTitle: 'TUN 未能启动',
+    tunOff: '内核无法启动 TUN，Noctur 已将其关闭。如果正在运行其他 VPN 应用，请先退出，然后重新连接。',
     coreMissingTitle: '找不到内核',
     coreMissing: '内核文件不见了，多半是被杀毒软件删除或拦截了。请把 Noctur 的文件夹加入杀毒软件的排除列表，然后重新安装 Noctur。',
     sysProxy: '系统代理',
@@ -49,8 +51,9 @@ const zhCN: LocaleTranslations = {
     restartApp: '重启应用',
     quitApp: '退出 Noctur',
     retest: '重新测试',
+    directRoute: '直连',
     controllerListenError: '控制器监听错误',
-    tunStartFailed: '虚拟网卡启动失败，前往内核设置页尝试手动授予内核权限'
+    tunStartFailed: 'TUN 启动失败，前往内核设置页尝试手动授予内核权限'
   },
   menu: {
     settings: '设置…',
@@ -96,8 +99,8 @@ const zhCN: LocaleTranslations = {
     astraMoveBody: '本次启动使用旧文件夹中的设置和配置文件。下次启动时会再次尝试移动。',
     sysProxyEnabled: '系统代理已开启',
     sysProxyDisabled: '系统代理已关闭',
-    tunEnabled: '虚拟网卡已开启',
-    tunDisabled: '虚拟网卡已关闭',
+    tunEnabled: 'TUN 已开启',
+    tunDisabled: 'TUN 已关闭',
     switchedToRuleMode: '已切换至规则模式',
     switchedToGlobalMode: '已切换至全局模式',
     switchedToDirectMode: '已切换至直连模式',
@@ -174,12 +177,14 @@ const enUS: LocaleTranslations = {
     enable: 'Connect',
     disable: 'Disconnect',
     systemProxy: 'System Proxy',
-    virtualNetwork: 'Virtual Network Interface',
+    virtualNetwork: 'TUN',
     outboundMode: 'Outbound Mode',
     connection: 'Connection',
     tun: 'TUN',
     proxyNeedsPort: 'System Proxy needs a mixed port. Set one in Settings.',
-    coreMissingTitle: 'Core not found',
+    tunOffTitle: 'TUN Did Not Start',
+    tunOff: 'The core could not start TUN, so Noctur turned it off. Quit any other VPN app, then connect again.',
+    coreMissingTitle: 'Core Not Found',
     coreMissing: 'The core file is missing. Most likely your antivirus removed or blocked it: add the Noctur folder to its exclusions, then reinstall Noctur.',
     sysProxy: 'System Proxy',
     rule: 'Rule',
@@ -199,9 +204,10 @@ const enUS: LocaleTranslations = {
     restartApp: 'Restart App',
     quitApp: 'Quit Noctur',
     retest: 'Retest',
+    directRoute: 'Direct',
     controllerListenError: 'Controller listen error',
     tunStartFailed:
-      'Virtual network interface startup failed, go to core settings to try to manually grant core permissions'
+      'TUN failed to start, go to core settings to try to manually grant core permissions'
   },
   menu: {
     settings: 'Settings…',
@@ -248,8 +254,8 @@ const enUS: LocaleTranslations = {
       'Noctur is using your settings and profiles from the old folder for now and will try again next time it starts.',
     sysProxyEnabled: 'System Proxy Enabled',
     sysProxyDisabled: 'System Proxy Disabled',
-    tunEnabled: 'Virtual Network Interface Enabled',
-    tunDisabled: 'Virtual Network Interface Disabled',
+    tunEnabled: 'TUN Enabled',
+    tunDisabled: 'TUN Disabled',
     switchedToRuleMode: 'Switched to Rule Mode',
     switchedToGlobalMode: 'Switched to Global Mode',
     switchedToDirectMode: 'Switched to Direct Mode',
@@ -260,7 +266,7 @@ const enUS: LocaleTranslations = {
     appInitFailed: 'Application initialization failed',
     coreStartError: 'Core startup error',
     profileImportFailed: 'Profile import failed',
-    selectSubscriptionFile: 'Select subscription file'
+    selectSubscriptionFile: 'Select Subscription File'
   },
   error: {
     missingUrlParam: 'Missing parameter: url',
@@ -308,7 +314,7 @@ const enUS: LocaleTranslations = {
   },
   ui: {
     defaultTheme: 'Default',
-    blankSubscription: 'Blank subscription',
+    blankSubscription: 'Blank Subscription',
     scriptStarted: 'Starting script execution',
     scriptSuccess: 'Script executed successfully',
     scriptFailed: 'Script execution failed'
@@ -326,11 +332,13 @@ const ruRU: LocaleTranslations = {
     enable: 'Подключить',
     disable: 'Отключить',
     systemProxy: 'Системный прокси',
-    virtualNetwork: 'Режим TUN',
+    virtualNetwork: 'TUN',
     outboundMode: 'Режим маршрутизации',
     connection: 'Подключение',
     tun: 'TUN',
     proxyNeedsPort: 'Системному прокси нужен смешанный порт. Укажите его в настройках.',
+    tunOffTitle: 'TUN не запустился',
+    tunOff: 'Ядро не смогло запустить TUN, поэтому Noctur его выключил. Закройте другие VPN-приложения и подключитесь снова.',
     coreMissingTitle: 'Ядро не найдено',
     coreMissing: 'Файл ядра пропал. Скорее всего, его удалил или заблокировал антивирус: добавьте папку Noctur в исключения антивируса и переустановите Noctur.',
     sysProxy: 'Системный прокси',
@@ -351,6 +359,7 @@ const ruRU: LocaleTranslations = {
     restartApp: 'Перезапустить приложение',
     quitApp: 'Выйти из Noctur',
     retest: 'Повторить тест',
+    directRoute: 'Напрямую',
     controllerListenError: 'Ошибка прослушивания контроллера',
     tunStartFailed:
       'Не удалось запустить TUN. Перейдите в настройки ядра и попробуйте предоставить права вручную'
@@ -400,8 +409,8 @@ const ruRU: LocaleTranslations = {
       'Сейчас Noctur использует настройки и профили из старой папки и попробует перенести их при следующем запуске.',
     sysProxyEnabled: 'Системный прокси включён',
     sysProxyDisabled: 'Системный прокси отключён',
-    tunEnabled: 'Режим TUN включён',
-    tunDisabled: 'Режим TUN отключён',
+    tunEnabled: 'TUN включён',
+    tunDisabled: 'TUN отключён',
     switchedToRuleMode: 'Включён режим правил',
     switchedToGlobalMode: 'Включён глобальный режим',
     switchedToDirectMode: 'Включён прямой режим',
@@ -474,20 +483,19 @@ const locales: { [key: string]: LocaleTranslations } = {
   'ru-RU': ruRU
 }
 
-let currentLanguage = 'ru-RU'
+let currentLanguage = 'en-US'
 
 /**
- * Noctur: the language at startup, before the window loads (the menu bar menu, notifications and
- * dialogs used Russian until then). The one saved from the window, else the system's first
- * preferred language with the window's rules (i18n.ts in the renderer).
+ * Noctur: the language at startup, before the window loads, so the menu bar menu, notifications and
+ * dialogs use it from launch. The one saved from the window, else the system's first preferred
+ * language when the app has it, else English (the window's rules, i18n.ts in the renderer).
  */
 export function pickLanguage(saved: string | undefined, system: string[]): string {
   if (saved && locales[saved]) return saved
   const lang = system[0] ?? ''
   if (lang.startsWith('zh')) return 'zh-CN'
   if (lang.startsWith('ru')) return 'ru-RU'
-  if (lang.startsWith('en')) return 'en-US'
-  return 'ru-RU'
+  return 'en-US'
 }
 
 export function setLanguage(lang: string): void {
@@ -498,7 +506,7 @@ export function setLanguage(lang: string): void {
 
 export function t(key: string): string {
   const [namespace, translationKey] = key.split('.')
-  const locale = locales[currentLanguage] || locales['zh-CN']
+  const locale = locales[currentLanguage] || locales['en-US']
   const ns = namespace as keyof LocaleTranslations
 
   if (locale[ns] && locale[ns][translationKey]) {

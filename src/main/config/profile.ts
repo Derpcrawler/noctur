@@ -1,12 +1,13 @@
 import { mihomoProfileWorkDir, mihomoWorkDir, profileConfigPath, profilePath, rulePath } from '../utils/dirs'
 import { mkdir, readFile, rm, writeFile } from 'fs/promises'
-import { restartCore } from '../core/manager'
-import { getRuntimeConfig } from '../core/factory'
+import { checkCurrentProfile, restartCore } from '../core/manager'
+import { generateProfile, getRuntimeConfig } from '../core/factory'
 import { mihomoHotReloadConfig, patchMihomoConfig } from '../core/mihomoApi'
 import { getAppConfig, patchAppConfig } from './app'
 import { getControledMihomoConfig, patchControledMihomoConfig } from './controledMihomo'
 import { ipcMain } from 'electron'
 import { mainWindow } from '..'
+import { ProfileRejectedError } from '../noctur/core-errors'
 import { existsSync } from 'fs'
 import axios, { AxiosResponse } from 'axios'
 import https from 'https'
@@ -16,9 +17,9 @@ import { dirname, join } from 'path'
 import { deepMerge } from '../utils/merge'
 import { agentHeader, SUBSCRIPTION_AGENTS, SubscriptionAgent } from '../utils/userAgent'
 import { isHttpUrl } from '../utils/url'
+import { decodeHeaderText } from '../utils/headers'
 import { getHWID, getDeviceOS, getOSVersion, getDeviceModel } from '../utils/deviceInfo'
 import { t } from '../utils/i18n'
-import { downloadCustomCss } from '../resolve/theme'
 
 // Noctur: profile-update-interval is in whole hours, up to a year. Anything else is ignored: the
 // profile would be due again on every updater tick, or never.
@@ -72,8 +73,6 @@ export async function changeCurrentProfile(id: string): Promise<void> {
   }
   await enforceGlobalModeRestriction(id)
   await applyProfileExpandProxyGroups(id)
-  const profile = await getProfileItem(id)
-  await patchAppConfig({ customTheme: profile?.customCss || 'default.css' })
   mainWindow?.webContents.send('appConfigUpdated')
 }
 
@@ -95,9 +94,19 @@ export async function addProfileItem(item: Partial<ProfileItem>): Promise<void> 
       throw new Error(t('error.duplicateProfile'))
     }
   }
-  const newItem = await createProfile(item)
+  // Noctur: only an update has an id. Its profile can be deleted while the download or the reload
+  // below runs, and then the update is dropped instead of adding the profile again.
+  const isUpdate = !!item.id
+  if (isUpdate && !(await getProfileItem(item.id))) return
+  const { item: newItem, data } = await createProfile(item)
+  if (isUpdate && !(await getProfileItem(newItem.id))) return
+  await setProfileStr(newItem.id, data)
   const config = await getProfileConfig()
   const isExisting = !!(await getProfileItem(newItem.id))
+  if (isUpdate && !isExisting) {
+    await rm(profilePath(newItem.id), { force: true })
+    return
+  }
   if (isExisting) {
     await updateProfileItem(newItem)
   } else {
@@ -111,7 +120,6 @@ export async function addProfileItem(item: Partial<ProfileItem>): Promise<void> 
   } else if (config.current === newItem.id) {
     await enforceGlobalModeRestriction(newItem.id)
     await applyProfileExpandProxyGroups(newItem.id)
-    await patchAppConfig({ customTheme: newItem.customCss || 'default.css' })
     mainWindow?.webContents.send('appConfigUpdated')
   }
 }
@@ -317,7 +325,10 @@ async function fetchSubscription(
   throw requestError(lastError, url)
 }
 
-export async function createProfile(item: Partial<ProfileItem>): Promise<ProfileItem> {
+/** Downloads or reads a profile. The caller saves the returned file content. */
+export async function createProfile(
+  item: Partial<ProfileItem>
+): Promise<{ item: ProfileItem; data: string }> {
   const id = item.id || new Date().getTime().toString(16)
   const newItem = {
     id,
@@ -331,6 +342,7 @@ export async function createProfile(item: Partial<ProfileItem>): Promise<Profile
     useProxy: item.useProxy || false,
     updated: new Date().getTime()
   } as ProfileItem
+  let data = ''
   switch (newItem.type) {
     case 'remote': {
       const { 'mixed-port': mixedPort = 0 } = (await getRuntimeConfig()) ?? {}
@@ -346,7 +358,7 @@ export async function createProfile(item: Partial<ProfileItem>): Promise<Profile
       )
       newItem.agent = agent
 
-      const data = res.data
+      data = res.data
       const headers = res.headers
       const contentType = String(headers['content-type'] ?? '').toLowerCase()
       if (contentType.includes('text/html') || contentType.includes('text/xml')) {
@@ -356,12 +368,7 @@ export async function createProfile(item: Partial<ProfileItem>): Promise<Profile
         k.toLowerCase().endsWith('profile-title')
       )
       if (profileTitleKey) {
-        const titleValue = headers[profileTitleKey]
-        if (titleValue.startsWith('base64:')) {
-          newItem.name = Buffer.from(titleValue.slice(7), 'base64').toString('utf-8')
-        } else {
-          newItem.name = titleValue
-        }
+        newItem.name = decodeHeaderText(headers[profileTitleKey])
       } else {
         const contentDispositionKey = Object.keys(headers).find((k) =>
           k.toLowerCase().endsWith('content-disposition')
@@ -380,10 +387,7 @@ export async function createProfile(item: Partial<ProfileItem>): Promise<Profile
         k.toLowerCase().endsWith('profile-web-page-name')
       )
       if (homeNameKey) {
-        const homeNameValue = headers[homeNameKey]
-        newItem.homeName = homeNameValue.startsWith('base64:')
-          ? Buffer.from(homeNameValue.slice(7), 'base64').toString('utf-8')
-          : homeNameValue
+        newItem.homeName = decodeHeaderText(headers[homeNameKey])
       }
       const intervalKey = Object.keys(headers).find((k) =>
         k.toLowerCase().endsWith('profile-update-interval')
@@ -435,27 +439,7 @@ export async function createProfile(item: Partial<ProfileItem>): Promise<Profile
         k.toLowerCase().endsWith('announce')
       )
       if (announceKey) {
-        const announceValue = headers[announceKey]
-        const decoded = announceValue.startsWith('base64:')
-          ? Buffer.from(announceValue.slice(7), 'base64').toString('utf-8')
-          : announceValue
-        newItem.announce = decoded.replace(/\\n/g, '\n')
-      }
-      const customCssKey = Object.keys(headers).find((k) =>
-        k.toLowerCase().endsWith('custom-css')
-      )
-      if (customCssKey) {
-        const cssUrl = headers[customCssKey]
-        try {
-          const proxyConfig =
-            newItem.useProxy && mixedPort
-              ? { protocol: 'http', host: '127.0.0.1', port: mixedPort }
-              : undefined
-          const existingProfile = await getProfileItem(id)
-          newItem.customCss = await downloadCustomCss(cssUrl, proxyConfig, existingProfile?.customCss)
-        } catch {
-          // ignore css download failure
-        }
+        newItem.announce = decodeHeaderText(headers[announceKey]).replace(/\\n/g, '\n')
       }
       if (newItem.verify) {
         let parsed: MihomoConfig
@@ -482,16 +466,14 @@ export async function createProfile(item: Partial<ProfileItem>): Promise<Profile
           throw new Error(t('error.subscriptionFormatError'))
         }
       }
-      await setProfileStr(id, data)
       break
     }
     case 'local': {
-      const data = item.file || ''
-      await setProfileStr(id, data)
+      data = item.file || ''
       break
     }
   }
-  return newItem
+  return { item: newItem, data }
 }
 
 export async function getProfileStr(id: string | undefined): Promise<string> {
@@ -513,21 +495,37 @@ export async function getProfileParseStr(id: string | undefined): Promise<string
   return stringifyYaml(profile)
 }
 
+// Noctur: content the core refuses for the profile in use is not kept. The file goes back to what it
+// was and the running core is left alone, since a restart stops it before the config is checked.
 export async function setProfileStr(id: string, content: string): Promise<void> {
   const { current } = await getProfileConfig()
-  await writeFile(profilePath(id), content, 'utf-8')
-  if (current === id) {
+  const file = profilePath(id)
+  if (current !== id) {
+    await writeFile(file, content, 'utf-8')
+    return
+  }
+  const previous = existsSync(file) ? await readFile(file, 'utf-8') : undefined
+  await writeFile(file, content, 'utf-8')
+  try {
     const { useHotReloadProfile = true } = await getAppConfig()
     if (useHotReloadProfile) {
       try {
         await mihomoHotReloadConfig()
         return
-      } catch {
+      } catch (e) {
+        if (e instanceof ProfileRejectedError) throw e
         // fall back to restart
       }
     }
-    await restartCore()
+    await checkCurrentProfile()
+  } catch (e) {
+    if (previous === undefined) await rm(file, { force: true })
+    else await writeFile(file, previous, 'utf-8')
+    // The runtime config was built from the refused content.
+    await generateProfile().catch(() => {})
+    throw e
   }
+  await restartCore()
 }
 
 export async function getProfile(id: string | undefined): Promise<MihomoConfig> {

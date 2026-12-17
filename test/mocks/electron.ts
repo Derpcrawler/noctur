@@ -18,6 +18,15 @@ export const nativeTheme = { shouldUseDarkColors: true, themeSource: 'system' }
 export const shell = { openExternal: async (): Promise<void> => {}, openPath: async (): Promise<string> => '' }
 export const safeStorage = { isEncryptionAvailable: (): boolean => false }
 export const Notification = class {
+  static isSupported(): boolean {
+    return true
+  }
+  handlers: Record<string, () => void> = {}
+  constructor(public options: { title?: string; body?: string } = {}) {}
+  on(event: string, handler: () => void): this {
+    this.handlers[event] = handler
+    return this
+  }
   show(): void {
     // nothing to show in tests
   }

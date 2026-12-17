@@ -1,4 +1,4 @@
-import { app, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import {
   mihomoChangeProxy,
   mihomoCloseAllConnections,
@@ -52,7 +52,8 @@ import {
   startNetworkDetection,
   stopNetworkDetection,
   revokeCorePermission,
-  checkCorePermission
+  checkCorePermission,
+  coreRun
 } from '../core/manager'
 import { triggerSysProxy } from '../sys/sysproxy'
 import { checkUpdate, downloadAndInstallUpdate, cancelUpdate } from '../resolve/autoUpdater'
@@ -87,6 +88,8 @@ import {
 } from '../core/factory'
 import { getInterfaces } from '../sys/interface'
 import { changeConnectionMethod, setConnected, setMethodEnabled } from '../noctur/connection'
+import { connectedSince, noteConnection } from '../noctur/connected-since'
+import { takeAutoTestSlot } from '../noctur/auto-test'
 import {
   closeTrayIcon,
   copyEnv,
@@ -105,7 +108,7 @@ import {
   showMainWindow,
   triggerMainWindow
 } from '..'
-import { takePendingErrors } from '../noctur/pending-errors'
+import { takePendingErrors, windowSeen } from '../noctur/pending-errors'
 import {
   applyTheme,
   fetchThemes,
@@ -129,6 +132,7 @@ import { getUserAgent } from './userAgent'
 import { setLanguage } from './i18n'
 import { updateApplicationMenu } from '../resolve/menu'
 import { lookUpAddress } from '../noctur/address'
+import { cachedAddresses, rememberAddress } from '../noctur/address-cache'
 import {
   coreState,
   downloadCore,
@@ -183,6 +187,9 @@ export function registerIpcMainHandlers(): void {
       ['proxied', 'direct6', 'proxied6'].includes(kind) ? kind : 'direct'
     )
   )
+  // Noctur: Proxy IP results kept past the window (noctur/address-cache.ts)
+  ipcMain.handle('nocturAddressCached', () => cachedAddresses())
+  ipcMain.handle('nocturAddressRemember', (_e, server, entry) => rememberAddress(server, entry))
   ipcMain.handle('mihomoProxyProviders', ipcErrorWrapper(mihomoProxyProviders))
   ipcMain.handle('mihomoUpdateProxyProviders', (_e, name) =>
     ipcErrorWrapper(mihomoUpdateProxyProviders)(name)
@@ -199,7 +206,10 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('mihomoUpgradeUI', ipcErrorWrapper(mihomoUpgradeUI))
   ipcMain.handle('mihomoUpgrade', ipcErrorWrapper(mihomoUpgrade))
   ipcMain.handle('mihomoHotReloadConfig', ipcErrorWrapper(mihomoHotReloadConfig))
-  ipcMain.handle('takePendingErrors', () => takePendingErrors())
+  ipcMain.handle('takePendingErrors', (e) => {
+    const window = BrowserWindow.fromWebContents(e.sender)
+    return takePendingErrors(!!window && windowSeen(window))
+  })
   ipcMain.handle('mihomoProxyDelay', (_e, proxy, url, provider) =>
     ipcErrorWrapper(mihomoProxyDelay)(proxy, url, provider)
   )
@@ -215,9 +225,12 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('getControledMihomoConfig', (_e, force) =>
     ipcErrorWrapper(getControledMihomoConfig)(force)
   )
-  ipcMain.handle('patchControledMihomoConfig', (_e, config) =>
-    ipcErrorWrapper(patchControledMihomoConfig)(config)
-  )
+  // Noctur: the TUN page can turn the TUN off; the connected time follows (noctur/connected-since.ts).
+  ipcMain.handle('patchControledMihomoConfig', async (_e, config) => {
+    const result = await ipcErrorWrapper(patchControledMihomoConfig)(config)
+    await noteConnection()
+    return result
+  })
   ipcMain.handle('getProfileConfig', (_e, force) => ipcErrorWrapper(getProfileConfig)(force))
   ipcMain.handle('setProfileConfig', (_e, config) => ipcErrorWrapper(setProfileConfig)(config))
   ipcMain.handle('getCurrentProfileItem', ipcErrorWrapper(getCurrentProfileItem))
@@ -300,6 +313,11 @@ export function registerIpcMainHandlers(): void {
   ipcMain.handle('updateTrayIcon', () => ipcErrorWrapper(updateTrayIcon)())
   ipcMain.handle('changeConnectionMethod', (_e, to) => ipcErrorWrapper(changeConnectionMethod)(to))
   ipcMain.handle('setConnected', (_e, enable) => ipcErrorWrapper(setConnected)(enable === true))
+  ipcMain.handle('connectedSince', () => ({ since: connectedSince() }))
+  // Noctur: the number of the running core start, for a window that loads after it.
+  ipcMain.handle('coreRun', () => coreRun())
+  // Noctur: whether a test the app starts by itself may run now (noctur/auto-test.ts).
+  ipcMain.handle('nocturAutoTest', () => takeAutoTestSlot())
   ipcMain.handle('setConnectionMethodEnabled', (_e, method, enable) => {
     if (method !== 'tun' && method !== 'sysproxy')
       return { invokeError: `unknown connection method: ${method}` }

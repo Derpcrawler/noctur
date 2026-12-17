@@ -2,7 +2,7 @@ export const defaultConfig: AppConfig = {
   core: 'mihomo',
   silentStart: false,
   appTheme: 'system',
-  palette: 'noctur',
+  palette: 'eclipse',
   background: 'gradient',
   navIcons: true,
   // Noctur: Linux has no native buttons over a frameless window, so it uses the system title bar.

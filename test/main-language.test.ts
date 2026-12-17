@@ -8,4 +8,9 @@ describe('main process language at startup', () => {
     expect(pickLanguage('en-US', ['ru-RU'])).toBe('en-US')
     expect(pickLanguage(undefined, ['en-US', 'ru-US'])).toBe('en-US')
   })
+
+  it('uses English for a system language the app has no translation for', () => {
+    expect(pickLanguage(undefined, ['de-DE'])).toBe('en-US')
+    expect(pickLanguage(undefined, [])).toBe('en-US')
+  })
 })

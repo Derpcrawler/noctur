@@ -200,7 +200,7 @@ export async function generateProfile(): Promise<{ logLevel: LogLevel }> {
   // Noctur: the Home address tiles' lookups go first (noctur/address.ts).
   currentProfile.rules = [
     ...addressRules(
-      currentProfile['proxy-groups'] as { name?: unknown; type?: unknown }[] | undefined
+      currentProfile['proxy-groups'] as { name?: unknown; hidden?: unknown }[] | undefined
     ),
     ...((currentProfile.rules ?? []) as unknown as string[])
   ] as unknown as []

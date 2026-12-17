@@ -18,6 +18,9 @@
 // skips that address, so `system` would be left with no server once it reads the file again (within
 // five minutes), and every name a profile sends to `system` would fail. While the TUN sets the DNS,
 // `system` is therefore replaced with plain public servers.
+//
+// With the TUN off (System Proxy) /etc/resolv.conf holds the network's own DNS and `system` works, so
+// the config is left as the profile has it. Turning the TUN on regenerates the config.
 
 /** Stand-ins for `system` while the TUN sets the macOS DNS. Neither offers DDR to macOS. */
 export const SYSTEM_DNS_STAND_IN = ['77.88.8.8', '77.88.8.1']
@@ -25,7 +28,7 @@ export const SYSTEM_DNS_STAND_IN = ['77.88.8.8', '77.88.8.1']
 type DnsMode = 'none' | 'exec' | 'service'
 
 interface Profile {
-  tun?: { 'dns-mode'?: string }
+  tun?: { enable?: boolean; 'dns-mode'?: string }
   dns?: Record<string, unknown>
 }
 
@@ -54,15 +57,15 @@ function withoutSystem(servers: string[]): string[] {
 }
 
 /**
- * Turns on the TUN's own DNS on macOS unless the setting is "none" or the profile chose a mode
- * itself, and replaces `system` nameservers while the TUN sets the DNS.
+ * Turns on the TUN's own DNS on macOS while the TUN is on, unless the setting is "none" or the
+ * profile chose a mode itself, and replaces `system` nameservers while the TUN sets the DNS.
  */
 export function applyTunDns(
   profile: Profile,
   mode: DnsMode | undefined,
   platform: NodeJS.Platform = process.platform
 ): void {
-  if (platform !== 'darwin' || !profile.tun || (mode ?? 'exec') === 'none') return
+  if (platform !== 'darwin' || !profile.tun?.enable || (mode ?? 'exec') === 'none') return
   if (!profile.tun['dns-mode']) profile.tun['dns-mode'] = 'native'
   if (profile.tun['dns-mode'] === 'disabled' || !profile.dns) return
 

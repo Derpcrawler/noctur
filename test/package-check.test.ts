@@ -10,7 +10,7 @@ import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
 const builder = require.resolve('app-builder-lib', { paths: [require.resolve('electron-builder')] })
 const asar = require(require.resolve('@electron/asar', { paths: [builder] }))
-const { check } = require('../build/noctur-check-package.cjs')
+const { check, checkSidecar } = require('../build/noctur-check-package.cjs')
 
 async function pack(files: Record<string, string>): Promise<{ archive: string; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'noctur-asar-'))
@@ -69,3 +69,22 @@ describe('package content check', () => {
     }
   })
 })
+
+// The sidecar folder is copied whole from extra/sidecar. A helper an earlier version built there
+// stays on disk after the version that dropped it, and would ship with every later package.
+describe('sidecar folder check', () => {
+  it('rejects a file besides the core and accepts the core alone', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'noctur-sidecar-'))
+    writeFileSync(join(dir, 'mihomo'), 'core')
+    expect(checkSidecar(dir)).toEqual([])
+    writeFileSync(join(dir, 'old-helper'), 'left behind')
+    expect(checkSidecar(dir)).toEqual(['unexpected file in sidecar: old-helper'])
+    rmSync(dir, { recursive: true, force: true })
+
+    const win = mkdtempSync(join(tmpdir(), 'noctur-sidecar-'))
+    writeFileSync(join(win, 'mihomo.exe'), 'core')
+    expect(checkSidecar(win)).toEqual([])
+    rmSync(win, { recursive: true, force: true })
+  })
+})
+

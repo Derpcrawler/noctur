@@ -1,12 +1,16 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-// Noctur: afterPack check of what went into app.asar. Fails the build when the archive holds
+// Noctur: afterPack check of what went into the package. Fails the build when app.asar holds
 // anything outside the allowed top-level entries. When NOCTUR_PACKAGE_MARKERS names a file of
 // regular expressions (one per line), it also fails when a file of the app's own code matches one
-// of them. Runs for every platform before signing.
+// of them. It also fails when the sidecar folder next to the archive holds anything but the core:
+// the folder is copied whole from extra/sidecar, where an earlier build can leave a binary behind.
+// Runs for every platform before signing.
 const fs = require('fs')
 const path = require('path')
 
 const ALLOWED_TOP = new Set(['out', 'resources', 'node_modules', 'package.json', 'LICENSE'])
+// The core is the only file scripts/prepare.mjs puts into extra/sidecar.
+const ALLOWED_SIDECAR = /^mihomo(\.exe)?$/
 
 function loadMarkers() {
   const name = process.env.NOCTUR_PACKAGE_MARKERS
@@ -56,13 +60,26 @@ function check(archive, asar, markers = loadMarkers()) {
   return problems
 }
 
+// Files in the packaged sidecar folder that are not the core. Dot files are left to the packager.
+function checkSidecar(dir) {
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir)
+    .filter((f) => !f.startsWith('.') && !ALLOWED_SIDECAR.test(f))
+    .map((f) => `unexpected file in sidecar: ${f}`)
+}
+
 exports.check = check
+exports.checkSidecar = checkSidecar
 exports.default = async function (context) {
   const archive = asarPath(context)
   const markers = loadMarkers()
-  const problems = check(archive, loadAsar(), markers)
+  const problems = [
+    ...check(archive, loadAsar(), markers),
+    ...checkSidecar(path.join(path.dirname(archive), 'sidecar'))
+  ]
   if (problems.length) {
-    throw new Error(`app.asar holds files that must not ship:\n  ${problems.join('\n  ')}`)
+    throw new Error(`the package holds files that must not ship:\n  ${problems.join('\n  ')}`)
   }
   console.log(`  • app.asar contents checked (${path.basename(context.appOutDir)}, ${markers.length} markers)`)
 }

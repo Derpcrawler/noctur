@@ -11,6 +11,9 @@ import { mihomoIpcPath } from '../utils/dirs'
 import { safeSend } from '../utils/safeSend'
 import { debounce } from '../utils/debounce'
 import { ProfileRejectedError } from '../noctur/core-errors'
+import { applyDelayCache, rememberDelay, rememberGroupDelays } from '../noctur/delay-cache'
+import { routeEnd } from '../noctur/route-end'
+import { CORE_CLIENT_TIMEOUT_MS, delayTestTimeout } from '../../shared/delay-timeout'
 
 let axiosIns: AxiosInstance = null!
 let mihomoTrafficWs: WebSocket | null = null
@@ -35,7 +38,8 @@ export const getAxios = async (force: boolean = false): Promise<AxiosInstance> =
   axiosIns = axios.create({
     baseURL: `http://localhost`,
     socketPath: currentSocketPath,
-    timeout: 15000
+    // Noctur: delay test limits stay below this (shared/delay-timeout.ts).
+    timeout: CORE_CLIENT_TIMEOUT_MS
   })
 
   axiosIns.interceptors.response.use(
@@ -103,7 +107,10 @@ export const mihomoRules = async (): Promise<ControllerRules> => {
 
 export const mihomoProxies = async (): Promise<ControllerProxies> => {
   const instance = await getAxios()
-  return await instance.get('/proxies')
+  const proxies: ControllerProxies = await instance.get('/proxies')
+  // Noctur: the last delay of a server the core has none for (noctur/delay-cache.ts).
+  applyDelayCache(proxies?.proxies)
+  return proxies
 }
 
 const isControllerGroupDetail = (
@@ -208,6 +215,17 @@ export const mihomoGroups = async (): Promise<ControllerMixedGroup[]> => {
     providerNames,
     fallbackToAllProviders
   )
+  // Noctur: the same for servers taken from their providers (noctur/delay-cache.ts).
+  applyDelayCache(providerProxies)
+
+  // Noctur: a member that is a group carries the entry of the server it ends on
+  // (noctur/route-end.ts).
+  const find = (name: string): ControllerProxiesDetail | ControllerGroupDetail | undefined =>
+    proxies.proxies[name] || providerProxies[name]
+  const withRouteEnd = (
+    proxy: ControllerProxiesDetail | ControllerGroupDetail
+  ): ControllerProxiesDetail | ControllerGroupDetail =>
+    'all' in proxy ? { ...proxy, routeEnd: routeEnd(proxy, find) } : proxy
 
   return rawGroups.map(({ group }) => ({
     ...group,
@@ -215,6 +233,7 @@ export const mihomoGroups = async (): Promise<ControllerMixedGroup[]> => {
       .map((name) => proxies.proxies[name] || providerProxies[name])
       .filter((proxy): proxy is ControllerProxiesDetail | ControllerGroupDetail => Boolean(proxy))
       .map(enrichProxy)
+      .map(withRouteEnd)
   }))
 }
 
@@ -262,17 +281,21 @@ export const mihomoProxyDelay = async (
   provider?: string
 ): Promise<ControllerProxiesDelay> => {
   const appConfig = await getAppConfig()
-  const { delayTestUrl, delayTestTimeout } = appConfig
+  const { delayTestUrl } = appConfig
   const instance = await getAxios()
   const path = provider
     ? `/providers/proxies/${encodeURIComponent(provider)}/${encodeURIComponent(proxy)}/healthcheck`
     : `/proxies/${encodeURIComponent(proxy)}/delay`
-  return await instance.get(path, {
+  const result: ControllerProxiesDelay = await instance.get(path, {
     params: {
       url: url || delayTestUrl || 'https://www.gstatic.com/generate_204',
-      timeout: delayTestTimeout || 5000
+      // Noctur: capped below the client's own wait (shared/delay-timeout.ts).
+      timeout: delayTestTimeout(appConfig.delayTestTimeout)
     }
   })
+  // Noctur: remembered past a core restart (noctur/delay-cache.ts).
+  rememberDelay(proxy, result?.delay)
+  return result
 }
 
 export const mihomoGroupDelay = async (
@@ -280,14 +303,21 @@ export const mihomoGroupDelay = async (
   url?: string
 ): Promise<ControllerGroupDelay> => {
   const appConfig = await getAppConfig()
-  const { delayTestUrl, delayTestTimeout } = appConfig
+  const { delayTestUrl } = appConfig
   const instance = await getAxios()
-  return await instance.get(`/group/${encodeURIComponent(group)}/delay`, {
-    params: {
-      url: url || delayTestUrl || 'https://www.gstatic.com/generate_204',
-      timeout: delayTestTimeout || 5000
+  const results: ControllerGroupDelay = await instance.get(
+    `/group/${encodeURIComponent(group)}/delay`,
+    {
+      params: {
+        url: url || delayTestUrl || 'https://www.gstatic.com/generate_204',
+        // Noctur: capped below the client's own wait (shared/delay-timeout.ts).
+        timeout: delayTestTimeout(appConfig.delayTestTimeout)
+      }
     }
-  })
+  )
+  // Noctur: remembered past a core restart (noctur/delay-cache.ts).
+  rememberGroupDelays(results)
+  return results
 }
 
 export const mihomoUpgrade = async (): Promise<void> => {
@@ -314,22 +344,29 @@ const isControllerError = (e: unknown): e is { message: string } =>
   !(e instanceof Error) &&
   typeof (e as { message?: unknown }).message === 'string'
 
-export const mihomoHotReloadConfig = async (): Promise<void> => {
-  const { generateProfile } = await import('./factory')
+/** Has the core apply the generated config file. The core answers once it has, its TUN included. */
+export const putRuntimeConfig = async (): Promise<void> => {
   const { getProfileConfig } = await import('../config')
-  const { resetProviderTracking, announceReload } = await import('./manager')
-  const { logLevel } = await generateProfile()
   const { current } = await getProfileConfig()
   const { diffWorkDir = false } = await getAppConfig()
   const { mihomoWorkConfigPath } = await import('../utils/dirs')
   const configPath = diffWorkDir ? mihomoWorkConfigPath(current) : mihomoWorkConfigPath('work')
+  const instance = await getAxios()
+  await instance.put('/configs?force=true', { path: configPath })
+}
+
+export const mihomoHotReloadConfig = async (): Promise<void> => {
+  const { generateProfile } = await import('./factory')
+  const { resetProviderTracking, announceReload } = await import('./manager')
+  const { beginTunCheck } = await import('../noctur/tun-check')
+  const { logLevel } = await generateProfile()
   // Noctur: wait for the new config's providers, then tell the window to refresh groups and
   // rules; a failed reload announces nothing.
   // This reload's own wait: a failure cancels only it, never a newer reload's or a restart's wait.
   const wait = await resetProviderTracking()
-  const instance = await getAxios()
+  const checkTun = beginTunCheck()
   try {
-    await instance.put('/configs?force=true', { path: configPath })
+    await putRuntimeConfig()
   } catch (e) {
     wait.cancel()
     // The controller answers a config it refuses with an error body and keeps the previous config.
@@ -337,6 +374,8 @@ export const mihomoHotReloadConfig = async (): Promise<void> => {
     throw e
   }
   announceReload(wait)
+  // Before the profile's log level, which can hide the core's reason.
+  await checkTun()
   await applyLogLevel(logLevel)
 }
 
