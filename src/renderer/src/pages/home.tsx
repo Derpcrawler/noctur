@@ -1,5 +1,3 @@
-import Eclipse from '@renderer/noctur/eclipse'
-import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import BasePage from '@renderer/components/base/base-page'
 import { useProfileConfig } from '@renderer/hooks/use-profile-config'
@@ -10,7 +8,6 @@ import dayjs from 'dayjs'
 import {
   WifiOff,
   PlusCircle,
-  RefreshCcw,
   CalendarClock,
   CreditCard,
   ChevronDown
@@ -18,51 +15,45 @@ import {
 import EditInfoModal from '@renderer/components/profiles/edit-info-modal'
 import { Spinner } from '@renderer/components/ui/spinner'
 import UpdateLine from '@renderer/noctur/update-line'
+import PlanCard from '@renderer/noctur/plan-card'
 import { useTrafficStore } from '@renderer/store/traffic-store'
 import { fixedBytes } from '@renderer/noctur/format'
-import HomeGroups, { Delay, GroupNodes } from '@renderer/noctur/home-groups'
+import HomeGroups, {
+  Delay,
+  hasDelay,
+  GroupMenu,
+  toggleGroupMenu,
+  useMenuControl
+} from '@renderer/noctur/home-groups'
 import HomeTiles from '@renderer/noctur/home-tiles'
 import { useAppConfig } from '@renderer/hooks/use-app-config'
 import { useControledMihomoConfig } from '@renderer/hooks/use-controled-mihomo-config'
 import TopApps from '@renderer/noctur/top-apps'
-import { indexOf, lastDelay, routeOf } from '@renderer/noctur/route'
-import { delayFor, useDelayMemory } from '@renderer/noctur/delays'
-import { useConnection } from '@renderer/noctur/use-connection'
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
-  return `${(bytes / Math.pow(1024, i)).toFixed(i > 1 ? 1 : 0)} ${units[i]}`
-}
+import { DIRECT, indexOf, lastDelay, routeOf } from '@renderer/noctur/route'
+import { useDelayMemory, useShownDelay } from '@renderer/noctur/delays'
+import { useConnectedSince, useConnection } from '@renderer/noctur/use-connection'
 
 // Days left at which the plan's numbers are replaced by the renewal notice
 const EXPIRY_WARNING_DAYS = 3
 
-// Module-level variable: persists across component mounts/unmounts
-let connectionStartTime: number | null = null
-
 const ConnectedTimer = memo(({ active }: { active: boolean }) => {
   const [elapsed, setElapsed] = useState(0)
+  // Noctur: the time the connection came up, kept by the main process (noctur/use-connection.ts).
+  const since = useConnectedSince((s) => s.since)
 
   useEffect(() => {
-    if (!active) {
-      connectionStartTime = null
+    if (!active || since === null) {
       setElapsed(0)
       return undefined
     }
 
-    if (connectionStartTime === null) {
-      connectionStartTime = Date.now()
-    }
-
     const updateElapsed = (): void => {
-      setElapsed(Math.floor((Date.now() - connectionStartTime!) / 1000))
+      setElapsed(Math.max(0, Math.floor((Date.now() - since) / 1000)))
     }
     updateElapsed()
     const interval = setInterval(updateElapsed, 1000)
     return () => clearInterval(interval)
-  }, [active])
+  }, [active, since])
 
   const hours = Math.floor(elapsed / 3600)
   const minutes = Math.floor((elapsed % 3600) / 60)
@@ -78,15 +69,12 @@ ConnectedTimer.displayName = 'ConnectedTimer'
 
 const Home: React.FC = () => {
   const { t } = useTranslation()
-  const { resolvedTheme } = useTheme()
-  const light = resolvedTheme === 'light'
   const { profileConfig, addProfileItem } = useProfileConfig()
   const { groups = [] } = useGroups()
   const hasProfiles = (profileConfig?.items?.length ?? 0) > 0
   const [showEditModal, setShowEditModal] = useState(false)
   const [editingItem, setEditingItem] = useState<ProfileItem | null>(null)
   const [updating, setUpdating] = useState(false)
-  const [routeOpen, setRouteOpen] = useState(false)
   const trafficNow = useTrafficStore((st) => st.traffic)
   const conn = useConnection()
   const { appConfig } = useAppConfig()
@@ -136,10 +124,6 @@ const Home: React.FC = () => {
   }
 
   const subscription = currentProfile?.extra
-  const trafficUsed = (subscription?.upload ?? 0) + (subscription?.download ?? 0)
-  const trafficTotal = subscription?.total ?? 0
-  const trafficRemaining = trafficTotal > 0 ? Math.max(0, trafficTotal - trafficUsed) : 0
-  const usedShare = trafficTotal > 0 ? Math.min(1, trafficUsed / trafficTotal) : 0
   const expireTimestamp = subscription?.expire ?? 0
   const expireDate = expireTimestamp > 0 ? dayjs.unix(expireTimestamp).format('ll') : '∞'
 
@@ -173,36 +157,19 @@ const Home: React.FC = () => {
       ? t('pages.home.subscriptionExpiringToday')
       : t('pages.home.subscriptionExpiring', { count: daysRemaining })
 
-  const supportUrl = currentProfile?.supportUrl
-  const supportHref = useMemo(() => {
-    if (!supportUrl) return null
-    try {
-      return new URL(supportUrl).toString()
-    } catch {
-      return null
-    }
-  }, [supportUrl])
-
-  // "Updated 5 min ago · every 6 h" under the plan's name (remote profiles only).
-  const updatedFromNow =
-    currentProfile?.type === 'remote' && currentProfile.updated
-      ? dayjs(currentProfile.updated).fromNow()
-      : null
-  const interval = currentProfile?.type === 'remote' ? (currentProfile.interval ?? 0) : 0
-  const intervalLabel =
-    interval <= 0
-      ? null
-      : interval >= 1440
-        ? `${Math.floor(interval / 1440)}${t('profile.dayShort')}`
-        : interval >= 60
-          ? `${Math.floor(interval / 60)}${t('profile.hourShort')}`
-          : `${interval}${t('profile.minuteShort')}`
-
   const firstGroup = groups[0]
   const index = useMemo(() => indexOf(groups), [groups])
   const route = firstGroup ? routeOf(groups, firstGroup, index) : null
   // Remember every delay the core reports, so a later refresh without history keeps the number.
-  const memory = useDelayMemory((s) => s.delays)
+  const shown = useShownDelay()
+  // Noctur: a route that ends on the direct connection shows "Direct" (noctur/route.ts).
+  const routeDelay = !route
+    ? -1
+    : route.server.type === 'Direct'
+      ? DIRECT
+      : shown(route.server.name, index.get(route.server.name)?.history)
+  // Noctur: the route line opens the main group's menu (noctur/home-groups.tsx).
+  const routeControl = useMenuControl('route')
   const merge = useDelayMemory((s) => s.merge)
   useEffect(() => {
     const found: Record<string, number> = {}
@@ -235,140 +202,41 @@ const Home: React.FC = () => {
   // The plan and the update line, at the top of both Home layouts.
   const planCard = (
     <>
-      {/* The plan: logo (the moon when the provider sends none), name, the numbers and the bar */}
+      {/* The plan: the profile's card (noctur/plan-card.tsx), with the renewal notice in place of
+          the numbers when the subscription ends soon */}
       {currentProfile && (
-        <section className="noctur-card nh-plan" data-guide="home-profile-header">
-          <div className="nh-plan-row">
-            <div className="nh-plan-id">
-              <span className="nh-logo">
-                {currentProfile.logo ? (
-                  <img
-                    src={currentProfile.logo}
-                    alt=""
-                    onError={(e) => {
-                      ;(e.target as HTMLImageElement).style.display = 'none'
-                    }}
-                  />
-                ) : (
-                  <Eclipse
-                    className="nh-logo-mark"
-                    // A different moon from the sidebar's, so the plan does not repeat the app's mark.
-                    moon={light ? 'day' : 'blue'}
-                    light={light}
-                  />
-                )}
-              </span>
-              <div className="min-w-0">
-                <div className="nh-plan-name">
-                  <span className="truncate">{currentProfile.name}</span>
-                  {currentProfile.type === 'remote' && (
-                    <button
-                      type="button"
-                      className="nh-link"
-                      onClick={handleUpdateProfile}
-                      disabled={updating}
-                    >
-                      {updating ? (
-                        <Spinner className="size-3" />
-                      ) : (
-                        <RefreshCcw className="size-3" />
-                      )}
-                      {t('common.update')}
-                    </button>
-                  )}
+        <PlanCard
+          profile={currentProfile}
+          updating={updating}
+          onUpdate={handleUpdateProfile}
+          notice={
+            showExpiryNotice ? (
+              <div role="status" className="noctur-expiry">
+                <div className="noctur-expiry-icon">
+                  <CalendarClock className="size-5" aria-hidden />
                 </div>
-                {currentProfile.announce && (
-                  <div data-guide="home-profile-announce" className="nh-muted nh-announce">
-                    {currentProfile.announce}
-                  </div>
-                )}
-                {(updatedFromNow || intervalLabel || supportHref) && (
-                  <div className="nh-muted nh-plan-meta">
-                    {updatedFromNow && (
-                      <span>{t('noctur.home.updated', { time: updatedFromNow })}</span>
-                    )}
-                    {intervalLabel && (
-                      <span>{t('noctur.profile.every', { interval: intervalLabel })}</span>
-                    )}
-                    {supportHref && (
-                      <button
-                        data-guide="home-support-link"
-                        type="button"
-                        className="nh-underline"
-                        onClick={() => open(supportHref)}
-                      >
-                        {t('pages.profiles.support')}
-                      </button>
-                    )}
-                  </div>
+                <div className="min-w-0 grow">
+                  <p className="noctur-expiry-title">{expiryTitle}</p>
+                  <p className="noctur-expiry-hint">
+                    {isExpired
+                      ? t('pages.home.subscriptionExpiredHint')
+                      : t('pages.home.subscriptionExpiringHint', { date: expireDate })}
+                  </p>
+                </div>
+                {renewAction && (
+                  <button
+                    type="button"
+                    onClick={() => open(renewAction.url)}
+                    className="noctur-btn primary"
+                  >
+                    <CreditCard className="size-4 shrink-0" aria-hidden />
+                    <span className="truncate">{renewAction.label}</span>
+                  </button>
                 )}
               </div>
-            </div>
-            {subscription && !showExpiryNotice && (
-              <>
-                <div className="nh-plan-stat">
-                  <span className="nh-muted">{t('noctur.home.trafficLeft')}</span>
-                  <b>
-                    {trafficTotal > 0 ? (
-                      <>
-                        {formatBytes(trafficRemaining)}
-                        <span className="nh-pct">{Math.round((1 - usedShare) * 100)}%</span>
-                      </>
-                    ) : (
-                      '∞'
-                    )}
-                  </b>
-                </div>
-                <div className="nh-plan-stat">
-                  <span className="nh-muted">
-                    {expireTimestamp > 0
-                      ? t('noctur.home.daysLeft', { count: daysRemaining })
-                      : t('noctur.home.plan')}
-                  </span>
-                  <b>{expireDate}</b>
-                </div>
-              </>
-            )}
-          </div>
-          {subscription && !showExpiryNotice && trafficTotal > 0 && (
-            <>
-              <div className="nh-bar">
-                <i style={{ width: `${usedShare * 100}%` }} />
-              </div>
-              <div className="nh-muted">
-                {t('noctur.home.used', {
-                  used: formatBytes(trafficUsed),
-                  total: formatBytes(trafficTotal)
-                })}
-              </div>
-            </>
-          )}
-          {subscription && showExpiryNotice && (
-            <div role="status" className="noctur-expiry">
-              <div className="noctur-expiry-icon">
-                <CalendarClock className="size-5" aria-hidden />
-              </div>
-              <div className="min-w-0 grow">
-                <p className="noctur-expiry-title">{expiryTitle}</p>
-                <p className="noctur-expiry-hint">
-                  {isExpired
-                    ? t('pages.home.subscriptionExpiredHint')
-                    : t('pages.home.subscriptionExpiringHint', { date: expireDate })}
-                </p>
-              </div>
-              {renewAction && (
-                <button
-                  type="button"
-                  onClick={() => open(renewAction.url)}
-                  className="noctur-btn primary"
-                >
-                  <CreditCard className="size-4 shrink-0" aria-hidden />
-                  <span className="truncate">{renewAction.label}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </section>
+            ) : undefined
+          }
+        />
       )}
       <UpdateLine />
     </>
@@ -376,6 +244,8 @@ const Home: React.FC = () => {
 
   return (
     <BasePage compactHeader>
+      {/* Noctur: the menu of the group a tile, a list row or the route line opened */}
+      <GroupMenu groups={groups} live={live} />
       {!hasProfiles ? (
         <div className="noctur-empty">
           <div className="noctur-empty-icon">
@@ -426,23 +296,20 @@ const Home: React.FC = () => {
                 type="button"
                 className="nh-route nm-route flag-emoji"
                 title={t('noctur.home.showServers')}
-                aria-expanded={routeOpen}
-                onClick={() => setRouteOpen((o) => !o)}
+                {...routeControl}
+                onClick={(e) => firstGroup && toggleGroupMenu('route', firstGroup.name, e)}
               >
                 {routeNames}
-                <span className="nh-route-meta">
-                  {'· '}
-                  <Delay ms={delayFor(route.server.name, route.server.delay, memory)} live={live} />
-                </span>
+                {hasDelay(routeDelay, live) && (
+                  <span className="nh-route-meta">
+                    {'· '}
+                    <Delay ms={routeDelay} live={live} />
+                  </span>
+                )}
                 <ChevronDown className="nh-route-chev" strokeWidth={2} aria-hidden />
               </button>
             ) : (
               <span className="nh-route nh-muted">{t('noctur.home.ready')}</span>
-            )}
-            {routeOpen && firstGroup && (
-              <div className="noctur-card nm-servers">
-                <GroupNodes group={firstGroup} groups={groups} live={live} />
-              </div>
             )}
             <button
               type="button"
@@ -495,15 +362,20 @@ const Home: React.FC = () => {
                 type="button"
                 className="nh-route flag-emoji"
                 title={t('noctur.home.showServers')}
-                aria-expanded={routeOpen}
-                onClick={() => setRouteOpen((o) => !o)}
+                {...routeControl}
+                onClick={(e) => firstGroup && toggleGroupMenu('route', firstGroup.name, e)}
               >
                 {routeNames}
-                <span className="nh-route-meta">
-                  {'· '}
-                  {serverType && <>{serverType} · </>}
-                  <Delay ms={delayFor(route.server.name, route.server.delay, memory)} live={live} />
-                </span>
+                {/* Noctur: the separators only before something, so a line with no delay yet does
+                    not end in a lone dot or dash. */}
+                {(serverType || hasDelay(routeDelay, live)) && (
+                  <span className="nh-route-meta">
+                    {'· '}
+                    {serverType}
+                    {serverType && hasDelay(routeDelay, live) && ' · '}
+                    <Delay ms={routeDelay} live={live} />
+                  </span>
+                )}
                 <ChevronDown className="nh-route-chev" strokeWidth={2} aria-hidden />
               </button>
             ) : (
@@ -522,13 +394,6 @@ const Home: React.FC = () => {
                 : t('noctur.home.disconnect')}
             </button>
           </section>
-
-          {/* The first group's servers, opened from the route line */}
-          {routeOpen && firstGroup && (
-            <div className="noctur-card">
-              <GroupNodes group={firstGroup} groups={groups} live={live} />
-            </div>
-          )}
 
           <HomeTiles
             live={live}

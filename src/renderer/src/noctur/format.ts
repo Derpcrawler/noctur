@@ -10,8 +10,11 @@ export function fixedBytes(bytes: number, perSecond = false): string {
     v /= 1024
     i++
   }
-  // Always 4 characters: 0.00 to 9.99, 10.0 to 99.9, then 100 to 1023.
-  const num = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)
+  // Always 4 characters: 0.00 to 9.99, 10.0 to 99.9, then 100 to 1023. The format is chosen after
+  // rounding, so 9.999 shows as "10.0", not "10.00".
+  const num = [2, 1].map((d) => v.toFixed(d)).find((n) => n.length <= 4) ?? v.toFixed(0)
   const unit = perSecond ? `${UNITS[i]}/s` : UNITS[i]
-  return `${num.padStart(4, ' ')} ${unit.padStart(perSecond ? 4 : 2, ' ')}`
+  // The unit is padded after it, where the space does not show ("0.00 B/s " beside "1.20 KB/s");
+  // padded before, "0.00  B/s" would show a double space.
+  return `${num.padStart(4, ' ')} ${unit.padEnd(perSecond ? 4 : 2, ' ')}`
 }

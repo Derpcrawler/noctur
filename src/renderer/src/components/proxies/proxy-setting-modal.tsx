@@ -22,6 +22,7 @@ import SettingItem from '../base/base-setting-item'
 import { useAppConfig } from '@renderer/hooks/use-app-config'
 import debounce from '@renderer/utils/debounce'
 import { t } from 'i18next'
+import { DELAY_TEST_TIMEOUT_MAX } from '../../../../shared/delay-timeout'
 
 interface Props {
   onClose: () => void
@@ -175,13 +176,19 @@ const ProxySettingModal: React.FC<Props> = (props) => {
             />
           </SettingItem>
           <SettingItem title={t('proxies.delayTestTimeout')}>
+            {/* Noctur: no more than the app waits for the core's answer (shared/delay-timeout.ts). */}
             <Input
               type="number"
+              min={1}
+              max={DELAY_TEST_TIMEOUT_MAX}
               className="w-[100px] h-8"
               value={delayTestTimeout?.toString() ?? ''}
               placeholder={t('proxies.delayTestTimeoutPlaceholder')}
               onChange={(event) => {
-                patchAppConfig({ delayTestTimeout: parseInt(event.target.value) })
+                const value = parseInt(event.target.value)
+                patchAppConfig({
+                  delayTestTimeout: value > DELAY_TEST_TIMEOUT_MAX ? DELAY_TEST_TIMEOUT_MAX : value
+                })
               }}
             />
           </SettingItem>

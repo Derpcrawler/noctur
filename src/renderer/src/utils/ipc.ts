@@ -406,6 +406,12 @@ export async function changeConnectionMethod(to: 'tun' | 'sysproxy'): Promise<vo
   return ipcErrorWrapper(await window.electron.ipcRenderer.invoke('changeConnectionMethod', to))
 }
 
+// Noctur: when the connection came up (main/noctur/connected-since.ts), or null while it is off.
+export async function connectedSince(): Promise<number | null> {
+  const { since } = ipcErrorWrapper(await window.electron.ipcRenderer.invoke('connectedSince'))
+  return since
+}
+
 // Noctur: Connect and Disconnect, queued with every other connection change in the main process.
 export async function setConnected(enable: boolean): Promise<void> {
   return ipcErrorWrapper(await window.electron.ipcRenderer.invoke('setConnected', enable))

@@ -8,8 +8,6 @@ import {
 } from '@renderer/components/ui/dropdown-menu'
 import { cn } from '@renderer/lib/utils'
 import { useTranslation } from 'react-i18next'
-import { calcTraffic } from '@renderer/utils/calc'
-import dayjs from 'dayjs'
 import React, { useEffect, useMemo, useState } from 'react'
 import EditFileModal from './edit-file-modal'
 import EditRulesModal from './edit-rules-modal'
@@ -17,6 +15,10 @@ import EditInfoModal from './edit-info-modal'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { openFile } from '@renderer/utils/ipc'
+import PlanMoon from '@renderer/noctur/plan-moon'
+import { formatBytes, intervalLabel } from '@renderer/noctur/plan-card'
+import { Spinner } from '@renderer/components/ui/spinner'
+import dayjs from 'dayjs'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,13 +31,11 @@ import {
   AlertDialogTitle
 } from '@renderer/components/ui/alert-dialog'
 import {
-  Clock,
   EllipsisVertical,
   ExternalLink,
   FileText,
   FolderOpen,
   HeadsetIcon,
-  InfinityIcon,
   ListTree,
   Pencil,
   RefreshCcw,
@@ -71,9 +71,6 @@ const ProfileItem: React.FC<Props> = (props) => {
     isCurrent,
     switching
   } = props
-  const extra = info?.extra
-  const usage = (extra?.upload ?? 0) + (extra?.download ?? 0)
-  const total = extra?.total ?? 0
   const [updating, setUpdating] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const [openInfoEditor, setOpenInfoEditor] = useState(false)
@@ -92,37 +89,6 @@ const ProfileItem: React.FC<Props> = (props) => {
   const transform = tf ? { x: tf.x, y: tf.y, scaleX: 1, scaleY: 1 } : null
   const [disableSelect, setDisableSelect] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const updatedFromNow = dayjs(info.updated).fromNow()
-
-  const hasLimit = total > 0
-  const expired = extra?.expire ? dayjs.unix(extra.expire).isBefore(dayjs()) : false
-
-  const trafficRemaining = useMemo(() => {
-    if (info.type !== 'remote' || !extra) return null
-    if (!hasLimit) return null
-    const remaining = Math.max(0, total - usage)
-    return calcTraffic(remaining)
-  }, [info.type, extra, hasLimit, total, usage])
-
-  const daysRemaining = useMemo(() => {
-    if (info.type !== 'remote' || !extra) return null
-    if (!extra.expire) return null
-    if (expired) return '0'
-    const days = dayjs.unix(extra.expire).diff(dayjs(), 'day')
-    return days.toString()
-  }, [info.type, extra, expired])
-
-  const intervalLabel = useMemo(() => {
-    if (!info.interval || info.interval <= 0) return null
-    const hours = Math.floor(info.interval / 60)
-    if (hours >= 24) {
-      const days = Math.floor(hours / 24)
-      return `${days}${t('profile.dayShort')}`
-    }
-    if (hours > 0) return `${hours}${t('profile.hourShort')}`
-    return `${info.interval}${t('profile.minuteShort')}`
-  }, [info.interval, t])
-
   const menuItems: MenuItem[] = useMemo(() => {
     const list: MenuItem[] = []
     if (info.home) {
@@ -239,15 +205,23 @@ const ProfileItem: React.FC<Props> = (props) => {
     onClick().finally(() => setSelecting(false))
   }
 
+  // Noctur: one row of the Profiles list (fork-theme.css, .np-*). A click anywhere selects the
+  // profile and the row drags to reorder. The profile in use has the filled mark and aria-current.
+  // The traffic and date columns have fixed widths so they line up from row to row; a narrow window
+  // drops the date column first, then the update time's companions and the action labels.
+  const remote = info.type === 'remote'
+  const sub = info.extra
+  const used = (sub?.upload ?? 0) + (sub?.download ?? 0)
+  const total = sub?.total ?? 0
+  const left = total > 0 ? Math.max(0, total - used) : 0
+  const share = total > 0 ? Math.min(1, used / total) : 0
+  const expire = sub?.expire ?? 0
+  const every = remote ? intervalLabel(info.interval ?? 0, t) : null
+  const changed = info.updated ? dayjs(info.updated).fromNow() : null
+  const stop = (e: React.SyntheticEvent): void => e.stopPropagation()
+
   return (
-    <div
-      className="relative col-span-1"
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        zIndex: isDragging ? 'calc(infinity)' : undefined
-      }}
-    >
+    <>
       {openFileEditor && <EditFileModal id={info.id} onClose={() => setOpenFileEditor(false)} />}
       {openRulesEditor && <EditRulesModal id={info.id} onClose={() => setOpenRulesEditor(false)} />}
       {openInfoEditor && (
@@ -282,11 +256,14 @@ const ProfileItem: React.FC<Props> = (props) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
       <div
+        ref={setNodeRef}
+        {...attributes}
+        {...listeners}
         role="button"
         tabIndex={0}
-        aria-selected={isCurrent}
+        aria-label={info.name}
+        aria-current={isCurrent ? 'true' : undefined}
         aria-busy={selecting || switching}
         onClick={handleSelect}
         onKeyDown={(event) => {
@@ -295,118 +272,149 @@ const ProfileItem: React.FC<Props> = (props) => {
             handleSelect()
           }
         }}
-        className={cn(
-          'noctur-profile group relative rounded-2xl backdrop-blur-3xl border px-4 pt-3 pb-2 cursor-pointer transition-all duration-200',
-          isCurrent
-            ? 'border-stroke-profile-active bg-profile-active hover:bg-profile-active/90'
-            : 'border-stroke-profile-inactive bg-profile-inactive hover:bg-accent/60',
-          selecting && 'opacity-60 scale-[0.98]',
-          switching && 'cursor-wait'
-        )}
+        style={{
+          transform: CSS.Transform.toString(transform),
+          transition,
+          zIndex: isDragging ? 'calc(infinity)' : undefined
+        }}
+        className={cn('np-row', isCurrent && 'on', selecting && 'opacity-60', switching && 'cursor-wait')}
       >
-        <div ref={setNodeRef} {...attributes} {...listeners} className="w-full h-full">
-          {/* Header: logo + name + menu */}
-          <div className="flex items-center gap-2">
-            {info.logo && (
-              <img
-                src={info.logo}
-                alt=""
-                className="size-7 rounded-full object-cover shrink-0"
-                onError={(e) => {
-                  ;(e.target as HTMLImageElement).style.display = 'none'
-                }}
-              />
-            )}
-            <h3 title={info.name} className="text-sm font-semibold truncate flex-1 leading-tight">
-              {info.name}
-            </h3>
-            <div
-              className="shrink-0 -mr-1 flex items-center"
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              {info.type === 'remote' && (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  onClick={() => onMenuAction('update')}
-                  disabled={updating}
-                >
-                  <RefreshCcw
-                    className={cn('text-base text-muted-foreground', updating && 'animate-spin')}
-                  />
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="icon-sm" variant="ghost">
-                    <EllipsisVertical className="text-base text-muted-foreground" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {menuItems.map((item) => (
-                    <React.Fragment key={item.key}>
-                      <DropdownMenuItem
-                        variant={item.variant}
-                        onClick={() => onMenuAction(item.key)}
-                      >
-                        {item.icon}
-                        {item.label}
-                      </DropdownMenuItem>
-                      {item.showDivider && <DropdownMenuSeparator />}
-                    </React.Fragment>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          {/* Stats: traffic remaining | days remaining */}
-          <div className="grid grid-cols-2 mt-2">
-            <div className="pr-3 border-r border-foreground/10 justify-items-center">
-              <div className="text-[11px] text-muted-foreground">
-                {t('profile.trafficRemaining')}
-              </div>
-              <div className="text-sm font-bold mt-0.5 leading-tight">
-                {hasLimit ? trafficRemaining : <InfinityIcon className="size-5" />}
-              </div>
-            </div>
-            <div className="pl-3 justify-items-center">
-              <div className="text-[11px] text-muted-foreground">
-                {t('profile.daysRemaining')}
-              </div>
-              <div className="text-sm font-bold mt-0.5 leading-tight">
-                {extra?.expire ? daysRemaining : <InfinityIcon className="size-5" />}
-              </div>
-            </div>
-          </div>
-
-
-          {/* Footer */}
-          <div className="border-t border-foreground/10 mt-3 pt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-            {info.type === 'remote' ? (
+        <span className="np-mark" title={isCurrent ? t('noctur.profile.inUse') : undefined} aria-hidden />
+        <span className="np-logo" aria-hidden>
+          {!remote ? (
+            <FileText strokeWidth={1.5} />
+          ) : info.logo ? (
+            <img
+              src={info.logo}
+              alt=""
+              onError={(e) => {
+                ;(e.target as HTMLImageElement).style.display = 'none'
+              }}
+            />
+          ) : (
+            <PlanMoon />
+          )}
+        </span>
+        <span className="np-main">
+          <span className="np-name">{info.name}</span>
+          <span className="np-meta">
+            {remote ? (
               <>
-                <span>
-                  {t('profile.updatedAt')}: {updatedFromNow}
-                </span>
-                {intervalLabel && (
-                  <span className="flex items-center gap-1">
-                    <Clock className="size-3" />
-                    {intervalLabel}
+                {changed && <span>{t('noctur.home.updated', { time: changed })}</span>}
+                {every && (
+                  <span className="np-extra">
+                    {t('noctur.profile.every', { interval: every })}
                   </span>
+                )}
+                {info.supportUrl && (
+                  <button
+                    type="button"
+                    className="nh-underline np-extra"
+                    onClick={(e) => {
+                      stop(e)
+                      onMenuAction('support')
+                    }}
+                    onPointerDown={stop}
+                  >
+                    {t('pages.profiles.support')}
+                  </button>
                 )}
               </>
             ) : (
-              <span>{t('profile.localProfileLabel')}</span>
+              <>
+                <span>{t('noctur.profile.localFile')}</span>
+                {changed && <span>{t('noctur.profile.edited', { time: changed })}</span>}
+              </>
             )}
-          </div>
-        </div>
+          </span>
+        </span>
+        {remote && (
+          <span className="np-traffic">
+            <span className="np-traffic-line">
+              {total > 0 ? (
+                <>
+                  <span>
+                    <b>{formatBytes(left)}</b>{' '}
+                    <span className="nh-muted">{t('noctur.profile.left')}</span>
+                  </span>
+                  <span className="nh-muted">{Math.round((1 - share) * 100)}%</span>
+                </>
+              ) : (
+                <>
+                  <span className="nh-muted">{t('noctur.home.trafficLeft')}</span>
+                  <b>∞</b>
+                </>
+              )}
+            </span>
+            <span className="nh-bar np-bar">
+              {total > 0 && <i style={{ width: `${share * 100}%` }} />}
+            </span>
+          </span>
+        )}
+        {remote && (
+          <span className="np-date">
+            {/* Noctur: the label above the value, as on Home. */}
+            {expire > 0 ? (
+              <>
+                <span className="nh-muted">
+                  {t('noctur.home.daysLeft', {
+                    count: Math.max(0, dayjs.unix(expire).diff(dayjs(), 'day'))
+                  })}
+                </span>
+                <span>{dayjs.unix(expire).format('ll')}</span>
+              </>
+            ) : (
+              <>
+                <span className="nh-muted">{t('noctur.home.plan')}</span>
+                <span>∞</span>
+              </>
+            )}
+          </span>
+        )}
+        <span className="np-acts" onClick={stop} onPointerDown={stop}>
+          {remote ? (
+            <button
+              type="button"
+              className="nh-link"
+              onClick={() => onMenuAction('update')}
+              disabled={updating}
+              aria-label={t('common.update')}
+            >
+              {updating ? <Spinner className="size-3" /> : <RefreshCcw className="size-3" />}
+              <span className="np-act-label">{t('common.update')}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="nh-link"
+              onClick={() => onMenuAction('edit-file')}
+              aria-label={t('common.edit')}
+            >
+              <Pencil className="size-3" />
+              <span className="np-act-label">{t('common.edit')}</span>
+            </button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost" aria-label={t('pages.profiles.profileSettings')}>
+                <EllipsisVertical className="text-base text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {menuItems.map((item) => (
+                <React.Fragment key={item.key}>
+                  <DropdownMenuItem variant={item.variant} onClick={() => onMenuAction(item.key)}>
+                    {item.icon}
+                    {item.label}
+                  </DropdownMenuItem>
+                  {item.showDivider && <DropdownMenuSeparator />}
+                </React.Fragment>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
       </div>
-    </div>
+    </>
   )
 }
 

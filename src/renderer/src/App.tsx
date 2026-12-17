@@ -22,14 +22,18 @@ import WindowControls from '@renderer/components/window-controls'
 import mapDark from '@renderer/assets/map_darktheme.svg'
 import mapLight from '@renderer/assets/map_lighttheme.svg'
 import Background, { resolveBackground } from '@renderer/noctur/background'
+import LiquidGlass from '@renderer/noctur/glass/glass'
+import { glassOn } from '@renderer/noctur/glass/glass-on'
 import { errorToast } from '@renderer/noctur/error-toast'
 import NocturSidebar from '@renderer/noctur/sidebar'
 import { applyPalette, DEFAULT_PALETTE } from '@renderer/noctur/palettes'
+import { attachCardLight } from '@renderer/noctur/card-light'
 import { attachConnectionsStore } from '@renderer/store/connections-store'
 import { attachTrafficStore } from '@renderer/store/traffic-store'
 import { attachLogsStore } from '@renderer/store/logs-store'
 import { attachUpdaterStore } from '@renderer/store/updater-store'
 import { attachCoreLifecycleStore } from '@renderer/store/core-lifecycle-store'
+import { TriangleAlert } from 'lucide-react'
 
 let navigate: NavigateFunction
 
@@ -41,10 +45,10 @@ const App: React.FC = () => {
     customTheme,
     palette = DEFAULT_PALETTE,
     background,
-    backgroundDots,
     backgroundFps
   } = appConfig || {}
-  const bg = resolveBackground(background, backgroundDots)
+  const bgKind = resolveBackground(background)
+  const liquid = glassOn(appConfig, bgKind)
   // Noctur palettes apply unless an imported custom theme is chosen.
   const paletteActive = !customTheme || customTheme === 'default.css'
   const { setTheme, systemTheme, resolvedTheme } = useTheme()
@@ -60,7 +64,9 @@ const App: React.FC = () => {
     const detachLogs = attachLogsStore()
     const detachUpdater = attachUpdaterStore()
     const detachCoreLifecycle = attachCoreLifecycleStore()
+    const detachCardLight = attachCardLight()
     return (): void => {
+      detachCardLight()
       detachConnections()
       detachTraffic()
       detachLogs()
@@ -190,11 +196,11 @@ const App: React.FC = () => {
     >
       {paletteActive ? (
         <Background
-          kind={bg.kind}
-          dots={bg.dots}
+          kind={bgKind}
           palette={palette}
           dark={resolvedTheme !== 'light'}
           fps={backgroundFps}
+          liquid={liquid}
         />
       ) : (
         <img
@@ -205,14 +211,14 @@ const App: React.FC = () => {
           }`}
         />
       )}
+      <LiquidGlass on={liquid} />
       {showQuitConfirm && (
         <ConfirmModal
           title={t('modal.confirmQuit')}
           description={
             <div>
-              <p></p>
-              <p className="text-sm text-gray-500 mt-2">{t('modal.quitWarning')}</p>
-              <p className="text-sm text-gray-400 mt-1">
+              <p className="text-sm text-foreground mt-2">{t('modal.quitWarning')}</p>
+              <p className="text-sm text-(--noctur-fg2) mt-1">
                 {t('modal.quickQuitHint')} {platform === 'darwin' ? '⌘Q' : 'Ctrl+Q'}{' '}
                 {t('modal.canQuitDirectly')}
               </p>
@@ -220,6 +226,7 @@ const App: React.FC = () => {
           }
           confirmText={t('common.quit')}
           cancelText={t('common.cancel')}
+          danger
           onChange={(open) => {
             if (!open) {
               handleQuitConfirm(false)
@@ -233,15 +240,19 @@ const App: React.FC = () => {
           title={t('modal.confirmImportProfile')}
           description={
             <div className="max-w-md">
-              <p className="text-sm text-gray-600 mb-2">
+              <p className="text-sm text-(--noctur-fg2) mb-2">
                 {t('modal.nameLabel')}
                 {profileInstallData.name || t('common.unnamed')}
               </p>
-              <p className="text-sm text-gray-600 mb-2 truncate">
+              <p className="text-sm text-(--noctur-fg2) mb-2 truncate">
                 {t('modal.linkLabel')}
                 {profileInstallData.url}
               </p>
-              <p className="text-sm text-orange-500 mt-2 text-balance">
+              <p className="text-sm text-(--noctur-warn) font-medium mt-2 text-balance">
+                <TriangleAlert
+                  className="inline size-4 mr-1.5 -mt-0.5 text-(--noctur-warn)"
+                  aria-hidden
+                />
                 {t('modal.ensureTrustedSource')}
               </p>
             </div>

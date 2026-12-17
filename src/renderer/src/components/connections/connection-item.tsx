@@ -98,26 +98,23 @@ const ConnectionItemComponent: React.FC<Props> = ({
   }, [close, info.id])
 
   return (
-    <div className="px-2 pb-2" style={{ height: 72 }}>
+    // Noctur: 48 px rows 6 px apart, as on Proxy Groups and Rules.
+    <div className="px-2 pb-1.5" style={{ height: 54 }}>
+      {/* Noctur: a card as on Rules and Proxy Groups, so the looks style it the same way (glass,
+          glint, growth). Upstream drew every live connection with a blue outline; the Active and
+          Closed tabs already tell them apart. */}
       <div
-        className={`
-          w-full h-full flex items-center cursor-pointer rounded-xl border
-          transition-all duration-200 ease-out
-          ${
-            info.isActive
-              ? 'border-stroke-power-on/30 bg-linear-to-r from-gradient-start-power-on/[0.06] to-card backdrop-blur-xl hover:border-stroke-power-on/50 shadow-sm'
-              : 'border-border bg-card backdrop-blur-xl hover:bg-accent/50'
-          }
-        `}
+        data-slot="card"
+        className="w-full h-full flex items-center cursor-pointer rounded-xl border bg-card/50 backdrop-blur-3xl shadow-sm transition-all duration-200 ease-out"
         onClick={handleCardPress}
       >
         <div className="w-full flex items-center">
           {showIcon && (
             <div className="pl-3">
               {iconUrl ? (
-                <img src={iconUrl} alt="" className="size-12 shrink-0" />
+                <img src={iconUrl} alt="" className="size-8 shrink-0" />
               ) : (
-                <div className="size-12 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                <div className="size-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
                   <span className="text-xs font-semibold text-(--noctur-fg2)">
                     {(processName || '').slice(0, 2).toUpperCase()}
                   </span>
@@ -147,7 +144,7 @@ const ConnectionItemComponent: React.FC<Props> = ({
                 {info.isActive ? <X /> : <Trash2 />}
               </Button>
             </div>
-            <div className="flex items-center gap-1.5 pb-1">
+            <div className="flex items-center gap-1.5">
               <span className="text-xs text-(--noctur-fg2)">
                 {info.metadata.type}({info.metadata.network.toUpperCase()})
               </span>
@@ -157,7 +154,7 @@ const ConnectionItemComponent: React.FC<Props> = ({
               </span>
               <span className="text-xs text-muted-foreground/40">|</span>
               <span className="text-xs text-(--noctur-fg2) tabular-nums">
-                ↑ {uploadTraffic} ↓ {downloadTraffic}
+                ↓ {downloadTraffic} ↑ {uploadTraffic}
               </span>
               {hasSpeed && (
                 <>
@@ -165,7 +162,7 @@ const ConnectionItemComponent: React.FC<Props> = ({
                   <span
                     className={`text-xs tabular-nums ${info.isActive ? 'text-primary' : 'text-(--noctur-fg2)'}`}
                   >
-                    ↑ {uploadSpeed || '0 B'}/s ↓ {downloadSpeed || '0 B'}/s
+                    ↓ {downloadSpeed || '0 B'}/s ↑ {uploadSpeed || '0 B'}/s
                   </span>
                 </>
               )}

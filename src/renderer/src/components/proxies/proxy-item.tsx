@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { CircleX, Gauge, MapPin } from 'lucide-react'
 import { delayTone } from '@renderer/noctur/delay-tone'
+import { memberDelay } from '../../../../shared/member-delay'
 
 interface Props {
   mutateProxies: () => void
@@ -20,6 +21,8 @@ interface Props {
   onSelect: (group: string, proxy: string) => void
   selected: boolean
   isGroupDelaying?: boolean
+  // Noctur: the member is the direct connection or a group whose route ends on it (noctur/route.ts).
+  direct?: boolean
 }
 
 // Noctur: the thresholds Home uses (noctur/delay-tone.ts).
@@ -31,15 +34,12 @@ function delayColorClass(delay: number): string {
 
 const ProxyItem: React.FC<Props> = React.memo((props) => {
   const { t } = useTranslation()
-  const { mutateProxies, proxyDisplayLayout, group, proxy, selected, onSelect, onProxyDelay, isGroupDelaying } =
+  const { mutateProxies, proxyDisplayLayout, group, proxy, selected, onSelect, onProxyDelay, isGroupDelaying, direct } =
     props
 
-  const delay = useMemo(() => {
-    if (proxy.history.length > 0) {
-      return proxy.history[proxy.history.length - 1].delay
-    }
-    return -1
-  }, [proxy])
+  // Noctur: for a member that is a group, the newer of its own result and its server's
+  // (shared/member-delay.ts).
+  const delay = useMemo(() => memberDelay(proxy), [proxy])
 
   const [loading, setLoading] = useState(false)
   const [waitingForNewDelay, setWaitingForNewDelay] = useState(false)
@@ -82,6 +82,14 @@ const ProxyItem: React.FC<Props> = React.memo((props) => {
     </span>
   )
 
+  // Noctur: a member that ends on the direct connection has no server delay: the word stands in the
+  // delay button's place, in the grey of the labels, and there is nothing to test.
+  const directLabel = direct ? (
+    <span className="noctur-direct px-1.5 text-xs text-(--noctur-fg2) whitespace-nowrap">
+      {t('noctur.home.direct')}
+    </span>
+  ) : null
+
   const onDelay = (): void => {
     setLoading(true)
     onProxyDelay(proxy, group.testUrl).finally(() => {
@@ -95,10 +103,11 @@ const ProxyItem: React.FC<Props> = React.memo((props) => {
   const fixed = group.fixed && group.fixed === proxy.name
 
   return (
+    // Noctur: a server card keeps its own control sizes (noctur-own-size, fork-theme.css).
     <Card
       onClick={() => onSelect(group.name, proxy.name)}
       className={cn(
-        'w-full gap-0 py-0 rounded-lg cursor-pointer transition-all duration-150 relative overflow-hidden',
+        'noctur-own-size w-full gap-0 py-0 rounded-lg cursor-pointer transition-all duration-150 relative overflow-hidden',
         fixed
           ? 'bg-amber-500/8 hover:bg-amber-500/12 border-amber-500/40 shadow-sm shadow-amber-500/10'
           : selected
@@ -137,18 +146,20 @@ const ProxyItem: React.FC<Props> = React.memo((props) => {
                     <MapPin className="text-xs" />
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  title={delay === 0 ? t('noctur.home.timeout') : proxy.type}
-                  disabled={showLoading}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelay()
-                  }}
-                  className="h-7 w-8 min-w-8 px-0 text-xs font-medium cursor-pointer"
-                >
-                  {delayIndicator}
-                </Button>
+                {directLabel ?? (
+                  <Button
+                    variant="ghost"
+                    title={delay === 0 ? t('noctur.home.timeout') : proxy.type}
+                    disabled={showLoading}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDelay()
+                    }}
+                    className="h-7 w-8 min-w-8 px-0 text-xs font-medium cursor-pointer"
+                  >
+                    {delayIndicator}
+                  </Button>
+                )}
               </div>
             </>
           ) : (
@@ -178,18 +189,20 @@ const ProxyItem: React.FC<Props> = React.memo((props) => {
                     <MapPin className="text-xs" />
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  title={delay === 0 ? t('noctur.home.timeout') : proxy.type}
-                  disabled={showLoading}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelay()
-                  }}
-                  className="h-7 w-8 min-w-8 px-0 text-xs font-medium cursor-pointer"
-                >
-                  {delayIndicator}
-                </Button>
+                {directLabel ?? (
+                  <Button
+                    variant="ghost"
+                    title={delay === 0 ? t('noctur.home.timeout') : proxy.type}
+                    disabled={showLoading}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDelay()
+                    }}
+                    className="h-7 w-8 min-w-8 px-0 text-xs font-medium cursor-pointer"
+                  >
+                    {delayIndicator}
+                  </Button>
+                )}
               </div>
             </>
           )}

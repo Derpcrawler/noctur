@@ -27,6 +27,19 @@ interface AddressProps {
   onRefresh?: () => void
 }
 
+// The place line: a long city ends in "…" and the country and flag after it stay whole. Pointing at
+// it shows the place as the lookup named it.
+function PlaceLine({ info }: { info: AddressInfo }): React.ReactElement {
+  const [city, rest] = placeOf(info)
+  const full = [info.city, info.country].filter(Boolean).join(', ')
+  return (
+    <div className="nh-muted nh-tile-line nh-place flag-emoji" title={full || undefined}>
+      <span>{city || ' '}</span>
+      {rest && <span>{rest}</span>}
+    </div>
+  )
+}
+
 // The address, the IPv6 address under it when there is one (smaller and darker; its slot stays empty
 // without one), the provider and the place, each on its own line. A click on either address copies it, with "Copied" in place of the
 // provider for a moment.
@@ -91,12 +104,13 @@ function AddressTile({
           <div className="nh-tile-line" aria-live="polite">
             {copied ? t('noctur.home.copied') : info.provider || ' '}
           </div>
-          <div className="nh-muted nh-tile-line flag-emoji">{placeOf(info) || ' '}</div>
+          <PlaceLine info={info} />
         </>
       ) : (
         <>
           {/* The same rows as with an address, so nothing moves when it arrives */}
-          <div className="nh-ip dim">{note?.[0] ?? '–'}</div>
+          {/* Noctur: no lone dash where the address will be; the note under it says why. */}
+          <div className="nh-ip dim">{note?.[0] || ' '}</div>
           <div className="nh-ip6" aria-hidden />
           <div className="nh-muted nh-tile-line">{note?.[1] || ' '}</div>
           <div className="nh-muted nh-tile-line"> </div>
@@ -355,7 +369,7 @@ const HomeTiles: React.FC<Props> = ({ live, global, server, traffic = true }) =>
             title={t('noctur.home.yourIp')}
             icon={<Wifi strokeWidth={1.6} />}
             info={global ? undefined : direct?.info}
-            note={global ? ['–', t('noctur.home.inGlobal')] : pending('direct')}
+            note={global ? ['', t('noctur.home.inGlobal')] : pending('direct')}
             busy={busy.direct}
             onRefresh={global ? undefined : () => void refreshAddress('direct', '', true)}
           />
@@ -363,7 +377,7 @@ const HomeTiles: React.FC<Props> = ({ live, global, server, traffic = true }) =>
             title={t('noctur.home.proxyIp')}
             icon={<Globe strokeWidth={1.6} />}
             info={live ? proxied[server]?.info : undefined}
-            note={live ? pending('proxied') : ['–', t('noctur.home.whileConnected')]}
+            note={live ? pending('proxied') : ['', t('noctur.home.whileConnected')]}
             busy={busy.proxied}
             onRefresh={
               live && server ? () => void refreshAddress('proxied', server, true) : undefined

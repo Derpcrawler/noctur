@@ -1,9 +1,9 @@
-import BasePage from '@renderer/components/base/base-page'
+import SearchField from '@renderer/components/base/search-field'
+import BasePage, { BarSpacer, barListNoMatches } from '@renderer/components/base/base-page'
 import LogItem from '@renderer/components/logs/log-item'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@renderer/components/ui/button'
 import { Separator } from '@renderer/components/ui/separator'
-import { Input } from '@renderer/components/ui/input'
 import { cn } from '@renderer/lib/utils'
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
 import { useTranslation } from 'react-i18next'
@@ -60,41 +60,45 @@ const Logs: React.FC = () => {
   }, [])
 
   return (
-    <BasePage title={t('pages.logs.title')}>
-      <div className="sticky top-0 z-40">
-        <div className="w-full flex px-2 pb-2">
-          <Input
-            className="h-8 text-sm"
-            value={filter}
-            placeholder={t('common.filter')}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-          <Button
-            size="icon-sm"
-            className={cn('ml-2 p-0 bg-clip-border', trace && 'bg-primary text-primary-foreground')}
-            variant={trace ? 'default' : 'outline'}
-            title={t('logs.autoScroll')}
-            onClick={toggleTrace}
-          >
-            <MapPin className="text-lg" />
-          </Button>
-          <Button
-            size="icon-sm"
-            title={t('pages.logs.clearLogs')}
-            className="ml-2 p-0 bg-clip-border"
-            variant="ghost"
-            onClick={() => {
-              clearLogs()
-              setLogs([])
-            }}
-          >
-            <Trash2 className="text-lg text-destructive" />
-          </Button>
+    <BasePage
+      title={t('pages.logs.title')}
+      fill
+      toolbar={
+        <div>
+          <div className="w-full flex px-2 pb-2">
+            <SearchField value={filter} onChange={setFilter} />
+            {/* Noctur: a plain icon button like the others in the bar, the icon in the accent while
+                following is on; upstream filled it, which read louder than everything around it. */}
+            <Button
+              size="icon-sm"
+              className={cn('ml-2 p-0 bg-clip-border', trace ? 'text-primary' : 'text-(--noctur-fg2)')}
+              variant="ghost"
+              aria-pressed={trace}
+              title={t('logs.autoScroll')}
+              onClick={toggleTrace}
+            >
+              <MapPin className="text-lg" />
+            </Button>
+            <Button
+              size="icon-sm"
+              title={t('pages.logs.clearLogs')}
+              className="noctur-delete ml-2 p-0 bg-clip-border"
+              variant="ghost"
+              onClick={() => {
+                clearLogs()
+                setLogs([])
+              }}
+            >
+              <Trash2 className="text-lg" />
+            </Button>
+          </div>
+          <Separator className="noctur-list-rule mx-2" />
         </div>
-        <Separator className="mx-2" />
-      </div>
-      <div className="h-[calc(100vh-115px)] mt-px">
+      }
+    >
+      <div className="h-screen">
         <Virtuoso
+          components={filter === '' ? logsComponents : barListNoMatches}
           ref={virtuosoRef}
           data={filteredLogs}
           initialItemCount={Math.min(filteredLogs.length, 15)}
@@ -115,5 +119,12 @@ const Logs: React.FC = () => {
     </BasePage>
   )
 }
+
+// Noctur: with no logs at all, one line says why the page is empty.
+const NoLogs: React.FC = () => {
+  const { t } = useTranslation()
+  return <p className="noctur-no-matches">{t('pages.logs.empty')}</p>
+}
+const logsComponents = { Header: BarSpacer, EmptyPlaceholder: NoLogs }
 
 export default Logs

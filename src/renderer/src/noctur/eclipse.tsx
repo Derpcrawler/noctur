@@ -1,16 +1,15 @@
 import React, { useEffect, useId, useRef } from 'react'
 import earthshine from '@renderer/assets/moon/earthshine.png'
 import blue from '@renderer/assets/moon/blue.png'
-import day from '@renderer/assets/moon/day.png'
 
 // The Noctur eclipse: the moon with the sun rising at its top right edge, the same drawing as the
-// app icon (design/brand). On Home it shows the connection state and plays the sunrise: a pale
-// light pulses at the edge while connecting, the sun rises over 1.5 s once connected and sets in
-// 0.6 s on disconnect. As the sidebar mark it is drawn connected and does not move.
+// app icon (design/brand). It is the sidebar mark, drawn connected and still. The component can
+// also follow a connection state: a pale light pulses at the edge while connecting, the sun rises
+// over 1.5 s once connected and sets in 0.6 s on disconnect. The sidebar passes no state.
 
 export type EclipseState = 'off' | 'connecting' | 'on'
-type Moon = 'earthshine' | 'blue' | 'day'
-const TEXTURE: Record<Moon, string> = { earthshine, blue, day }
+type Moon = 'earthshine' | 'blue'
+const TEXTURE: Record<Moon, string> = { earthshine, blue }
 
 interface Props {
   state?: EclipseState

@@ -11,13 +11,16 @@ import { setConnectionMethodEnabled, updateTrayIcon } from '@renderer/utils/ipc'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Settings } from 'lucide-react'
+import { useConnection } from '@renderer/noctur/use-connection'
 
 const ProxySwitches: React.FC = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { controledMihomoConfig } = useControledMihomoConfig()
   const { tun } = controledMihomoConfig || {}
-  const { appConfig, patchAppConfig } = useAppConfig()
+  const { appConfig } = useAppConfig()
+  // Noctur: Main Switch changes the method the way the sidebar does, reconnecting when connected.
+  const { changeMethod } = useConnection()
   const {
     sysProxy,
     proxyMode = false,
@@ -32,9 +35,7 @@ const ProxySwitches: React.FC = () => {
       <SettingItem title={t('settings.advanced.mainSwitch')} divider>
         <Tabs
           value={mainSwitchMode}
-          onValueChange={(value) => {
-            patchAppConfig({ mainSwitchMode: value as 'tun' | 'sysproxy' })
-          }}
+          onValueChange={changeMethod}
         >
           <TabsList>
             <TabsTrigger value="tun">{t('settings.advanced.mainSwitchTun')}</TabsTrigger>
@@ -48,6 +49,7 @@ const ProxySwitches: React.FC = () => {
           <Button
             size="icon-sm"
             variant="ghost"
+            aria-label={t('guide.tunSettings')}
             onClick={() => navigate('/tun')}
           >
             <Settings className="text-lg" />
@@ -75,6 +77,7 @@ const ProxySwitches: React.FC = () => {
           <Button
             size="icon-sm"
             variant="ghost"
+            aria-label={t('guide.sysProxySettings')}
             onClick={() => navigate('/sysproxy')}
           >
             <Settings className="text-lg" />

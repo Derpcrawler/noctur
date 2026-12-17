@@ -925,7 +925,7 @@ const RuleListItemBase: React.FC<RuleListItemProps> = ({
           <Command>
             <CommandInput placeholder={t('profile.editRules.proxyPlaceholder')} />
             <CommandList>
-              <CommandEmpty>No results</CommandEmpty>
+              <CommandEmpty>{t('profile.editRules.noResults')}</CommandEmpty>
               <CommandGroup>
                 {proxyGroups.map((group) => (
                   <CommandItem
@@ -1092,6 +1092,11 @@ const RuleListItemBase: React.FC<RuleListItemProps> = ({
             <Button
               size="icon-xs"
               variant="ghost"
+              aria-label={
+                originalIndex !== -1 && isDeleted
+                  ? t('profile.editRules.restore')
+                  : t('profile.editRules.delete')
+              }
               className={
                 originalIndex !== -1 && isDeleted
                   ? 'text-green-500 hover:text-green-600'
@@ -1929,7 +1934,7 @@ const EditRulesModal: React.FC<Props> = (props) => {
                       <Command>
                         <CommandInput placeholder={t('profile.editRules.proxyPlaceholder')} />
                         <CommandList>
-                          <CommandEmpty>No results</CommandEmpty>
+                          <CommandEmpty>{t('profile.editRules.noResults')}</CommandEmpty>
                           <CommandGroup>
                             {proxyGroups.map((group) => (
                               <CommandItem

@@ -52,26 +52,22 @@ const ProcessItemComponent: React.FC<Props> = ({ process, displayIcon, displayAp
   const hasActive = process.activeCount > 0
 
   return (
-    <div className="px-2 pb-2" style={{ height: 72 }}>
+    // Noctur: 48 px rows 6 px apart, as on Proxy Groups and Rules.
+    <div className="px-2 pb-1.5" style={{ height: 54 }}>
+      {/* Noctur: a card as on Rules and Proxy Groups (glass, glint, growth), without upstream's blue
+          outline on every process with a live connection. */}
       <div
-        className={`
-          w-full h-full flex items-center cursor-pointer rounded-xl border
-          transition-all duration-200 ease-out
-          ${
-            hasActive
-              ? 'border-stroke-power-on/30 bg-linear-to-r from-gradient-start-power-on/[0.06] to-card backdrop-blur-xl hover:border-stroke-power-on/50 shadow-sm'
-              : 'border-border bg-card backdrop-blur-xl hover:bg-accent/50'
-          }
-        `}
+        data-slot="card"
+        className="w-full h-full flex items-center cursor-pointer rounded-xl border bg-card/50 backdrop-blur-3xl shadow-sm transition-all duration-200 ease-out"
         onClick={() => onClick(process.processPath)}
       >
         <div className="w-full flex items-center">
           {displayIcon && (
             <div className="pl-3">
               {iconUrl ? (
-                <img src={iconUrl} className="size-12 shrink-0" />
+                <img src={iconUrl} className="size-8 shrink-0" />
               ) : (
-                <div className="size-12 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                <div className="size-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
                   <span className="text-xs font-semibold text-(--noctur-fg2)">
                     {name.slice(0, 2).toUpperCase()}
                   </span>
@@ -100,9 +96,9 @@ const ProcessItemComponent: React.FC<Props> = ({ process, displayIcon, displayAp
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 mt-1">
+            <div className="flex items-center gap-1.5">
               <span className="text-xs text-(--noctur-fg2)">
-                {'\u2191'} {uploadTraffic} {'\u2193'} {downloadTraffic}
+                {'\u2193'} {downloadTraffic} {'\u2191'} {uploadTraffic}
               </span>
               {hasSpeed && (
                 <>
@@ -110,7 +106,7 @@ const ProcessItemComponent: React.FC<Props> = ({ process, displayIcon, displayAp
                   <span
                     className={`text-xs ${hasActive ? 'text-primary' : 'text-(--noctur-fg2)'}`}
                   >
-                    {'\u2191'} {uploadSpeed || '0 B'}/s {'\u2193'} {downloadSpeed || '0 B'}/s
+                    {'\u2193'} {downloadSpeed || '0 B'}/s {'\u2191'} {uploadSpeed || '0 B'}/s
                   </span>
                 </>
               )}

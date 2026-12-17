@@ -149,6 +149,7 @@ const GeoData: React.FC = () => {
           <Button
             size="icon-sm"
             variant="ghost"
+            aria-label={t('common.update')}
             onClick={async () => {
               setUpdating(true)
               try {

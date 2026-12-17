@@ -21,6 +21,9 @@ interface Props {
   onConfirm?: () => void | Promise<void>
   buttons?: ConfirmButton[]
   className?: string
+  // Noctur: a red confirm button, only for an action that destroys something (Quit, Reset, Delete);
+  // any other confirmation uses the normal primary button.
+  danger?: boolean
 }
 
 const ConfirmModal: React.FC<Props> = (props) => {
@@ -33,7 +36,8 @@ const ConfirmModal: React.FC<Props> = (props) => {
     cancelText,
     onConfirm,
     buttons,
-    className
+    className,
+    danger = false
   } = props
 
   const modalTitle = title || t('modal.pleaseConfirm')
@@ -75,7 +79,7 @@ const ConfirmModal: React.FC<Props> = (props) => {
         </DialogClose>
         <Button
           size="sm"
-          variant="destructive"
+          variant={danger ? 'destructive' : 'default'}
           className={actionButtonClassName}
           onClick={async () => {
             if (onConfirm) {

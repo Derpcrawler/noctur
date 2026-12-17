@@ -233,7 +233,7 @@ const Sysproxy: React.FC = () => {
               actions={
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button size="icon-sm" variant="ghost">
+                    <Button size="icon-sm" variant="ghost" aria-label={t('pages.sysproxy.onlyActiveInterfaceHelp')}>
                       <MessageCircleQuestionMark className="text-lg" />
                     </Button>
                   </TooltipTrigger>

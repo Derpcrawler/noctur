@@ -14,6 +14,7 @@ import { getProfileStr, setProfileStr } from '@renderer/utils/ipc'
 import { toast } from 'sonner'
 import ConfirmModal from '../base/base-confirm'
 import { useTranslation } from 'react-i18next'
+import { profileErrorToast } from '@renderer/noctur/error-toast'
 
 interface Props {
   id: string
@@ -30,6 +31,7 @@ const EditFileModal: React.FC<Props> = (props) => {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   // Noctur: the editor is empty until the read succeeds; saving then would erase the file.
   const [isLoaded, setIsLoaded] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const dialogCloseRef = useRef<HTMLButtonElement>(null)
   const forceCloseRef = useRef(false)
 
@@ -88,6 +90,7 @@ const EditFileModal: React.FC<Props> = (props) => {
           cancelText={t('profile.keepEditing')}
           onChange={setIsConfirmOpen}
           onConfirm={discardAndClose}
+          danger
         />
       )}
       <DialogClose asChild>
@@ -145,9 +148,18 @@ const EditFileModal: React.FC<Props> = (props) => {
             </Button>
             <Button
               size="sm"
-              disabled={!isLoaded}
+              disabled={!isLoaded || isSaving}
               onClick={async () => {
-                await setProfileStr(id, currData)
+                setIsSaving(true)
+                try {
+                  await setProfileStr(id, currData)
+                } catch (e) {
+                  // Noctur: the core refused it and the file is unchanged; the text stays here to fix.
+                  profileErrorToast(e)
+                  return
+                } finally {
+                  setIsSaving(false)
+                }
                 setOriginalData(currData)
                 forceCloseRef.current = true
                 closeWithAnimation()

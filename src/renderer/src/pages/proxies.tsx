@@ -1,9 +1,8 @@
 import { Avatar, AvatarImage } from '@renderer/components/ui/avatar'
-import { Badge } from '@renderer/components/ui/badge'
 import { Button } from '@renderer/components/ui/button'
 import { Card, CardContent } from '@renderer/components/ui/card'
 import { Spinner } from '@renderer/components/ui/spinner'
-import BasePage from '@renderer/components/base/base-page'
+import BasePage, { barListComponents } from '@renderer/components/base/base-page'
 import { useAppConfig } from '@renderer/hooks/use-app-config'
 import {
   getImageDataURL,
@@ -33,6 +32,8 @@ function pushTopGroup(scroller: HTMLElement): void {
   copy.style.transform = shift ? `translateY(${shift}px)` : ''
 }
 import ProxyItem from '@renderer/components/proxies/proxy-item'
+import { providerName, testEach } from '@renderer/noctur/server-test'
+import { endsDirect, indexOf } from '@renderer/noctur/route'
 import ProxySettingModal from '@renderer/components/proxies/proxy-setting-modal'
 import { useGroups } from '@renderer/hooks/use-groups'
 import CollapseInput from '@renderer/components/base/collapse-input'
@@ -45,8 +46,8 @@ import {
   ChevronsDownUp,
   ChevronsRight,
   ChevronsUpDown,
-  Gauge,
   MousePointerClick,
+  Gauge,
   LocateFixed,
   Route,
   Scale,
@@ -74,10 +75,6 @@ const groupTypeIcon: Record<string, React.ReactNode> = {
   Relay: <Route className="size-4" />
 }
 
-function getProviderName(proxy: ControllerProxiesDetail | ControllerGroupDetail): string | undefined {
-  return 'provider-name' in proxy ? proxy['provider-name'] : undefined
-}
-
 const Proxies: React.FC = () => {
   const { t } = useTranslation()
   const location = useLocation()
@@ -85,6 +82,12 @@ const Proxies: React.FC = () => {
   const { controledMihomoConfig } = useControledMihomoConfig()
   const { mode = 'rule' } = controledMihomoConfig || {}
   const { groups = [], mutate } = useGroups()
+  // Noctur: members that end on the direct connection show "Direct" and are not tested
+  // (noctur/route.ts). The rows are drawn by a callback that reads the page's data through refs, so
+  // it reads this through one too.
+  const routeIndex = useMemo(() => indexOf(groups), [groups])
+  const isDirectRef = useRef<(name: string) => boolean>(() => false)
+  isDirectRef.current = (name) => endsDirect(groups, name, routeIndex)
   const { appConfig } = useAppConfig()
   const {
     proxyDisplayLayout = 'double',
@@ -217,7 +220,7 @@ const Proxies: React.FC = () => {
       proxy: ControllerProxiesDetail | ControllerGroupDetail,
       url?: string
     ): Promise<ControllerProxiesDelay> => {
-      return await mihomoProxyDelay(proxy.name, url, getProviderName(proxy))
+      return await mihomoProxyDelay(proxy.name, url, providerName(proxy))
     },
     []
   )
@@ -250,31 +253,15 @@ const Proxies: React.FC = () => {
         newDelaying[index] = true
         return newDelaying
       })
-      allProxies[index].forEach((p) => delayingProxiesRef.current.add(p.name))
+      const servers = allProxies[index].filter((p) => !endsDirect(groups, p.name, routeIndex))
+      servers.forEach((p) => delayingProxiesRef.current.add(p.name))
       setDelayingTick((c) => c + 1)
-      const result: Promise<void>[] = []
-      const runningList: Promise<void>[] = []
-      for (const proxy of allProxies[index]) {
-        const promise = Promise.resolve().then(async () => {
-          try {
-            await mihomoProxyDelay(proxy.name, groups[index].testUrl, getProviderName(proxy))
-          } catch {
-            // ignore
-          } finally {
-            completedProxiesRef.current.add(proxy.name)
-            throttledMutate()
-          }
-        })
-        result.push(promise)
-        const running = promise.then(() => {
-          runningList.splice(runningList.indexOf(running), 1)
-        })
-        runningList.push(running)
-        if (runningList.length >= (delayTestConcurrency || 50)) {
-          await Promise.race(runningList)
-        }
-      }
-      await Promise.all(result)
+      // Noctur: one request per server, as many at once as the concurrency setting allows
+      // (noctur/server-test.ts, shared with Home's group menus).
+      await testEach(servers, groups[index].testUrl, delayTestConcurrency, (proxy) => {
+        completedProxiesRef.current.add(proxy.name)
+        throttledMutate()
+      })
       mutate()
       setDelaying((prev) => {
         const newDelaying = [...prev]
@@ -282,7 +269,7 @@ const Proxies: React.FC = () => {
         return newDelaying
       })
     },
-    [allProxies, groups, delayTestConcurrency, mutate, throttledMutate]
+    [allProxies, groups, routeIndex, delayTestConcurrency, mutate, throttledMutate]
   )
 
   const calcCols = useCallback((): number => {
@@ -380,14 +367,15 @@ const Proxies: React.FC = () => {
       const showMeta = groupDisplayLayout !== 'hidden'
 
       return (
+        // Noctur: 48 px rows 6 px apart, as on Rules and Connections.
         <div
-          className="w-full px-2 pb-2"
+          className="w-full px-2 pb-1.5"
           data-group-header=""
         >
           <Card
             data-guide={index === 0 ? 'proxies-first-group' : undefined}
             data-guide-open={index === 0 ? `${isOpen[index]}` : undefined}
-            className={cn('w-full relative isolate bg-card/50 backdrop-blur-3xl cursor-pointer py-0 transition-all duration-200 hover:bg-card/65', isExpanded ? 'z-10 shadow-md' : 'hover:shadow-sm')}
+            className={cn('w-full h-12 relative isolate bg-card/50 backdrop-blur-3xl cursor-pointer py-0 transition-all duration-200 hover:bg-card/65', isExpanded ? 'z-10 shadow-md' : 'hover:shadow-sm')}
             role="button"
             tabIndex={0}
             onClick={() => toggleOpen(index)}
@@ -398,11 +386,11 @@ const Proxies: React.FC = () => {
               }
             }}
           >
-            <CardContent className="w-full px-4 py-3">
-              <div className="flex justify-between items-center">
+            <CardContent className="w-full h-full px-3 py-0 flex items-center">
+              <div className="w-full flex justify-between items-center">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   {group.icon ? (
-                    <Avatar className="bg-transparent rounded-md shrink-0 size-9">
+                    <Avatar className="bg-transparent rounded-md shrink-0 size-7.5">
                       <AvatarImage
                         src={
                           group.icon.startsWith('<svg')
@@ -412,23 +400,16 @@ const Proxies: React.FC = () => {
                       />
                     </Avatar>
                   ) : (
-                    <div className={cn('flex items-center justify-center shrink-0 size-9 rounded-md', typeColorClass)}>
+                    <div className={cn('flex items-center justify-center shrink-0 size-7.5 rounded-md', typeColorClass)}>
                       {groupTypeIcon[group.type] || <Zap className="size-4" />}
                     </div>
                   )}
                   <div className={`flex ${groupDisplayLayout === 'double' ? 'flex-col gap-0.5' : 'items-center gap-2'} min-w-0`}>
+                    {/* Noctur: the type shows as the icon on the left, with no label next to the name. */}
                     <div className="flex items-center gap-2">
                       <span className="flag-emoji text-sm font-semibold truncate leading-tight">
                         {group.name}
                       </span>
-                      {showMeta && (
-                        <Badge
-                          variant="ghost"
-                          className={cn('text-[10px] px-1.5 py-0 h-4 rounded font-semibold uppercase tracking-wider shrink-0', typeColorClass)}
-                        >
-                          {group.type}
-                        </Badge>
-                      )}
                     </div>
                     {showMeta && (
                       <span className="flag-emoji text-xs text-(--noctur-fg2) truncate leading-tight">
@@ -440,18 +421,28 @@ const Proxies: React.FC = () => {
 
                 <div className="flex items-center gap-0.5 shrink-0">
                   <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
-                    <CollapseInput
-                      value={searchValue[index]}
-                      onValueChange={(v) => updateSearchValue(index, v)}
-                    />
-                    <Button
-                      title={t('sider.locateCurrentNode')}
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => scrollToCurrentProxy(index)}
+                    {/* Noctur: search and locate only on an open group, where they act on what shows;
+                        they slide in from the right as it opens (noctur-group-tools). A closed row
+                        has only the delay test (design review: three icons on every row read as a
+                        wall of them). */}
+                    <div
+                      className="noctur-group-tools"
+                      data-open={isOpen[index] || undefined}
+                      inert={!isOpen[index] || undefined}
                     >
-                      <LocateFixed className="text-base" />
-                    </Button>
+                      <CollapseInput
+                        value={searchValue[index]}
+                        onValueChange={(v) => updateSearchValue(index, v)}
+                      />
+                      <Button
+                        title={t('sider.locateCurrentNode')}
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => scrollToCurrentProxy(index)}
+                      >
+                        <LocateFixed className="text-base" />
+                      </Button>
+                    </div>
                     <Button
                       title={t('sider.delayTest')}
                       variant="ghost"
@@ -507,7 +498,7 @@ const Proxies: React.FC = () => {
       return currentAllProxies[groupIndex] ? (
         <div className="flow-root">
           <div
-            className={cn('mx-2 bg-card/30 border-x border-border/50', innerIndex === 0 && '-mt-5 pt-3', isLastRow && 'rounded-b-xl border-b shadow-sm mb-2', shouldAnimate && 'animate-proxy-row-enter')}
+            className={cn('noctur-group-tray mx-2 bg-card/30 border-x border-border/50', innerIndex === 0 && 'noctur-group-tray-first -mt-5 pt-3', isLastRow && 'rounded-b-xl border-b shadow-sm mb-2', shouldAnimate && 'animate-proxy-row-enter')}
             style={shouldAnimate ? { animationDelay: `${Math.min(innerIndex * 0.04, 0.3)}s` } : undefined}
           >
             <div
@@ -533,6 +524,7 @@ const Proxies: React.FC = () => {
                     proxyDisplayLayout={proxyDisplayLayout}
                     selected={proxy.name === currentGroups[groupIndex]?.now}
                     isGroupDelaying={delayingProxiesRef.current.has(proxy.name)}
+                    direct={isDirectRef.current(proxy.name)}
                   />
                 )
               })}
@@ -557,6 +549,7 @@ const Proxies: React.FC = () => {
   return (
     <BasePage
       title={t('pages.proxies.title')}
+      fill
       showBackButton={fromHome}
       header={
         <>
@@ -596,8 +589,9 @@ const Proxies: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div ref={scrollContainerRef} className="h-[calc(100vh-65px)]">
+        <div ref={scrollContainerRef} className="h-screen">
           <GroupedVirtuoso
+            components={barListComponents}
             ref={virtuosoRef}
             groupCounts={groupCounts}
             groupContent={groupContent}

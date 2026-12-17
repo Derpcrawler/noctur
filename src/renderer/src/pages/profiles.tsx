@@ -14,7 +14,7 @@ import {
   useSensors,
   DragEndEvent
 } from '@dnd-kit/core'
-import { SortableContext } from '@dnd-kit/sortable'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useTranslation } from 'react-i18next'
 import { Plus, FileDown, RefreshCcw } from 'lucide-react'
 
@@ -160,6 +160,7 @@ const Profiles: React.FC = () => {
             className="new-profile app-nodrag"
             variant="ghost"
             size="icon-sm"
+            aria-label={t('pages.profiles.addProfile')}
             onClick={handleAddProfile}
           >
             <Plus />
@@ -218,7 +219,8 @@ const Profiles: React.FC = () => {
       {sortedItems.length === 0 ? (
         <div className="h-full w-full flex justify-center items-center">
           <div className="flex flex-col items-center gap-3">
-            <Button className="rounded-full w-20 h-20 hover:bg-card" variant="outline" onClick={handleAddProfile}>
+            {/* Noctur: the empty state's round button keeps its size (noctur-own-size). */}
+            <Button className="noctur-own-size rounded-full w-20 h-20 hover:bg-card" variant="outline" onClick={handleAddProfile}>
               <Plus className="text-muted-foreground size-10" />
             </Button>
             <h2 className="text-muted-foreground text-lg font-medium">
@@ -231,11 +233,13 @@ const Profiles: React.FC = () => {
         </div>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 mx-2 mb-2">
+          {/* Noctur: one card with a compact row per profile (profiles/profile-item.tsx). */}
+          <div className="noctur-card np-list mx-2 mb-2">
             <SortableContext
               items={sortedItems.map((item) => {
                 return item.id
               })}
+              strategy={verticalListSortingStrategy}
             >
               {sortedItems.map((item) => (
                 <ProfileItem

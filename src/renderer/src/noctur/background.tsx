@@ -1,60 +1,48 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ShaderMount,
   getShaderColorFromString,
   meshGradientFragmentShader,
   type ShaderMountUniforms
 } from '@paper-design/shaders'
-import { findPalette, type PaletteTokens } from './palettes'
-import { DEFAULT_FPS, clampFps, dotScale } from './fps'
+import { PALETTES, findPalette, type PaletteTokens } from './palettes'
+import { DEFAULT_FPS, clampFps } from './fps'
+import { runWorkerGradient } from './glass/worker-gradient'
 
 // Noctur window background: Paper's mesh gradient (@paper-design/shaders 0.0.82) in the skin's colors
-// (palettes.ts), smooth or as a fine grid of dots whose size follows its brightness, or the plain
-// page color ('flat', shown as Plain). It moves at 24 frames a second (a setting) while the window
-// is the active one, and stops when the window is hidden or another app is in front; with Reduce
-// motion it draws once. Settings, Appearance shows each skin in a small live preview
-// (BackgroundPreview).
+// (palettes.ts), or the plain page color ('flat', shown as Plain). It moves at 24 frames a second (a setting) while the window is
+// the active one, and stops when the window is hidden or another app is in front; with Reduce motion
+// it draws once. Settings, Appearance shows each skin in a small preview (BackgroundPreview).
 
 export type BackgroundKind = 'gradient' | 'flat'
 
-// The saved settings as a kind and the dots switch. Any saved kind other than 'flat' reads as the
-// gradient; the dots are off unless switched on.
-export function resolveBackground(
-  background: string | undefined,
-  dots: boolean | undefined
-): { kind: BackgroundKind; dots: boolean } {
-  return { kind: background === 'flat' ? 'flat' : 'gradient', dots: !!dots }
+// The saved setting as a kind: any saved kind but 'flat' reads as the gradient.
+export function resolveBackground(background: string | undefined): BackgroundKind {
+  return background === 'flat' ? 'flat' : 'gradient'
 }
 
-// The dots edit Paper's source text; a missing line means Paper changed, so fail loudly.
+// Paper's shader is edited as source text; a missing line means Paper changed, so fail loudly.
 const swap = (source: string, from: string, to: string): string => {
   if (!source.includes(from)) throw new Error(`Paper shader changed: ${from}`)
   return source.replace(from, to)
 }
-const PRECISION = 'precision mediump float;'
 const OUTPUT = 'fragColor = vec4(color, opacity);'
 
-// Dots: the gradient's output replaced by a 3 px dot grid. The dot's size and brightness follow the
-// picture's brightness at that point.
-const dotted = (fragment: string): string =>
+// Noise of about one colour step on each pixel, from two hashes of its position (their sum has a triangular spread, which hides the steps best), so the
+// 8-bit steps of the dark ramps break up. Drawn at full resolution: scaled up, the noise would blur.
+// The gradient's waves: the distortion of Paper's mesh gradient (its default is 0.8); lower is
+// broader and calmer.
+const WAVES = 0.5
+
+const dithered = (fragment: string): string =>
   swap(
-    swap(
-      fragment,
-      PRECISION,
-      `${PRECISION}\nuniform float u_pixelRatio;\nuniform vec3 u_bg;\nuniform float u_darkTheme;\nuniform vec2 u_lightRange;`
-    ),
+    fragment,
     OUTPUT,
-    `
-  // A whole number of pixels per cell, so the grid lines up with the screen at any scale. The names
-  // start with dot_, so they cannot clash with the shader's own.
-  float dot_cell = floor(3.0 * u_pixelRatio + 0.5);
-  vec2 dot_at = mod(gl_FragCoord.xy, dot_cell) - 0.5 * dot_cell;
-  float dot_lum = dot(color, vec3(0.299, 0.587, 0.114));
-  float dot_size = u_darkTheme > 0.5 ? smoothstep(0.05, 0.24, dot_lum) : 1.0 - smoothstep(u_lightRange.x, u_lightRange.y, dot_lum);
-  float dot_r = mix(0.08, 0.4, dot_size) * dot_cell;
-  float dot_a = 1.0 - smoothstep(dot_r - 0.6, dot_r + 0.6, length(dot_at));
-  vec3 dot_color = u_darkTheme > 0.5 ? min(color * 1.35 + 0.015, vec3(1.0)) : color * 0.82;
-  fragColor = vec4(mix(u_bg, dot_color, dot_a), 1.0);`
+    `vec2 dith_p = gl_FragCoord.xy;
+  float dith = fract(sin(dot(dith_p, vec2(12.9898, 78.233))) * 43758.5453)
+    + fract(sin(dot(dith_p + 0.37, vec2(39.346, 11.135))) * 24634.6345) - 1.0;
+  color += dith / 255.0;
+  ${OUTPUT}`
   )
 
 // Paper's sizing uniforms for a picture that covers its area.
@@ -71,95 +59,60 @@ const SIZING = {
 }
 const SPEED = 0.45
 const color = (hex: string): number[] => getShaderColorFromString(hex)
-// In light the dot size follows the brightness between the skin's darkest and lightest mesh color:
-// the pearl's colors are close (about 0.86 to 0.97), and over a fixed 0.8 to 0.96 the dots would be
-// nearly all one size, so the movement would barely show.
-const brightness = (hex: string): number => {
-  const [r, g, b] = color(hex)
-  return 0.299 * r + 0.587 * g + 0.114 * b
-}
-const lightRange = (mesh: string[]): number[] => {
-  const values = mesh.map(brightness)
-  return [Math.min(...values), Math.max(...values)]
-}
-
 interface Spec {
   fragment: string
   uniforms: ShaderMountUniforms
   pixels: number
 }
 
-// What to draw, and at most how many pixels: the smooth gradient has no detail to lose, so the window
-// draws it at up to 960 x 600 and scales it up; dots at the pixels dotScale gives.
-const shaderSpec = (
-  kind: BackgroundKind,
-  dots: boolean,
-  t: PaletteTokens,
-  dark: boolean,
-  pixels: { smooth: number; dots: number }
-): Spec | null => {
+// What to draw, and at most how many pixels.
+const shaderSpec = (kind: BackgroundKind, t: PaletteTokens, pixels: number): Spec | null => {
   if (kind !== 'gradient') return null
-  let spec: Spec
-  {
-    const colors = t.mesh.map(color)
-    spec = {
-      fragment: meshGradientFragmentShader,
-      uniforms: {
-        ...SIZING,
-        u_colors: colors,
-        u_colorsCount: colors.length,
-        u_distortion: 0.8,
-        u_swirl: 0.25,
-        u_grainMixer: 0,
-        u_grainOverlay: 0
-      },
-      pixels: pixels.smooth
-    }
-  }
-  if (!dots) return spec
+  const colors = t.mesh.map(color)
   return {
-    fragment: dotted(spec.fragment),
+    fragment: dithered(meshGradientFragmentShader),
     uniforms: {
-      ...spec.uniforms,
-      u_bg: t.dotBack,
-      u_darkTheme: dark ? 1 : 0,
-      u_lightRange: lightRange(t.mesh)
+      ...SIZING,
+      u_colors: colors,
+      u_colorsCount: colors.length,
+      u_distortion: WAVES,
+      u_swirl: 0.25,
+      u_grainMixer: 0,
+      u_grainOverlay: 0
     },
-    pixels: pixels.dots
+    pixels
   }
 }
 
 interface Options {
   kind: BackgroundKind
-  dots: boolean
   palette: string
   dark: boolean
   fps: number
-  // A preview draws at its own size; the window background at the limits in shaderSpec.
+  // A skin preview in Settings: drawn on the page's thread, never with the cards' glass.
   preview: boolean
   // The animation's time, kept across changes so the picture does not jump back.
   clock: { t: number }
+  // The liquid glass is on (glass-on.ts): the gradient is drawn on a worker with the cards' glass.
+  liquid: boolean
 }
 
 // By default Paper draws on every screen refresh, 120 times a second on a ProMotion display, which
 // keeps the graphics process busy. The motion is slow, so a timer gives it 24 frames a second, which
 // look the same (fps.ts), and only while the window is the active one.
 const useShader = (host: React.RefObject<HTMLDivElement | null>, o: Options): void => {
-  const { kind, dots, palette, dark, fps, preview, clock } = o
+  const { kind, palette, dark, fps, preview, clock, liquid } = o
   useEffect(() => {
     const el = host.current
-    if (!el || kind === 'flat') return undefined
+    if (!el || kind !== 'gradient') return undefined
     const tokens = dark ? findPalette(palette).dark : findPalette(palette).light
-    const area = (scale: number): number =>
-      Math.ceil(el.clientWidth * scale) * Math.ceil(el.clientHeight * scale)
-    const dotCount = (): number => area(dotScale(window.devicePixelRatio || 1))
-    const full = area(window.devicePixelRatio || 1)
-    const spec = shaderSpec(kind, dots, tokens, dark, {
-      smooth: preview ? full : 960 * 600,
-      dots: dotCount()
-    })
+    const dpr = window.devicePixelRatio || 1
+    const spec = shaderSpec(kind, tokens, Math.ceil(el.clientWidth * dpr) * Math.ceil(el.clientHeight * dpr))
     if (!spec) return undefined
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // With the liquid glass on, the gradient is drawn on a worker thread with the cards' glass.
+    if (liquid && !preview)
+      return runWorkerGradient(el, spec.fragment, spec.uniforms, fps, clock, still)
     let mount: ShaderMount | null = null
     try {
       // Speed 0: Paper draws only when given a frame, and the timer below gives it one.
@@ -177,14 +130,8 @@ const useShader = (host: React.RefObject<HTMLDivElement | null>, o: Options): vo
       // No WebGL 2: the plain page background stays.
       mount = null
     }
-    // Keep the dots' resolution in step with the area's size.
-    const fit = (): void => {
-      if (dots) mount?.setMaxPixelCount(dotCount())
-    }
-    window.addEventListener('resize', fit)
     if (!mount || still)
       return (): void => {
-        window.removeEventListener('resize', fit)
         mount?.dispose()
       }
     const m = mount
@@ -215,27 +162,34 @@ const useShader = (host: React.RefObject<HTMLDivElement | null>, o: Options): vo
       window.removeEventListener('focus', run)
       window.removeEventListener('blur', stop)
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('resize', fit)
       m.dispose()
     }
-  }, [host, kind, dots, palette, dark, fps, preview, clock])
+  }, [host, kind, palette, dark, fps, preview, clock, liquid])
 }
 
 const windowClock = { t: 0 }
 
 interface Props {
   kind: BackgroundKind
-  dots: boolean
   palette: string
   dark: boolean
   fps?: number
+  // The liquid glass is on (glass-on.ts).
+  liquid?: boolean
 }
 
-const Background: React.FC<Props> = ({ kind, dots, palette, dark, fps = DEFAULT_FPS }) => {
+const Background: React.FC<Props> = ({
+  kind,
+  palette,
+  dark,
+  fps = DEFAULT_FPS,
+  liquid = true
+}) => {
   const hostRef = useRef<HTMLDivElement>(null)
 
-  // The window's base color shows in areas exposed during a resize; match it to the skin. The skin's
-  // variables are applied after this component's effects run, so this follows their changes.
+  // On Windows and Linux the window's base color shows in areas exposed during a resize; match it to
+  // the skin (on Windows also the caption buttons). The skin's variables are applied after this
+  // component's effects run, so this follows their changes.
   useEffect(() => {
     const send = (): void => {
       const bg = getComputedStyle(document.documentElement).getPropertyValue('--p-bg').trim()
@@ -254,33 +208,174 @@ const Background: React.FC<Props> = ({ kind, dots, palette, dark, fps = DEFAULT_
     }
   }, [])
 
-  // Cards turn to frosted glass when something moves behind them, with less blur over dots so the
-  // dots stay dots (fork-theme.css).
-  const look = kind === 'flat' ? 'flat' : dots ? 'dots' : 'gradient'
+  // Cards turn to frosted glass when something moves behind them (fork-theme.css).
   useEffect(() => {
-    document.documentElement.dataset.bg = look
+    document.documentElement.dataset.bg = kind
     return (): void => {
       delete document.documentElement.dataset.bg
     }
-  }, [look])
+  }, [kind])
 
-  useShader(hostRef, { kind, dots, palette, dark, fps, preview: false, clock: windowClock })
+  useShader(hostRef, { kind, palette, dark, fps, preview: false, clock: windowClock, liquid })
+  // The skin previews for Settings, Appearance are made while the page is idle.
+  useEffect(() => {
+    warmStills(dark)
+  }, [dark])
 
   return <div ref={hostRef} className="noctur-backdrop" data-kind={kind} aria-hidden="true" />
 }
 
 // A small live sample of a skin's background, for Settings, Appearance.
-export const BackgroundPreview: React.FC<Props> = ({
+const LivePreview: React.FC<Props> = ({
   kind,
-  dots,
   palette,
   dark,
   fps = DEFAULT_FPS
 }) => {
   const hostRef = useRef<HTMLDivElement>(null)
   const clock = useRef({ t: 0 }).current
-  useShader(hostRef, { kind, dots, palette, dark, fps, preview: true, clock })
+  useShader(hostRef, { kind, palette, dark, fps, preview: true, clock, liquid: false })
   return <div ref={hostRef} className="noctur-bg-preview-art" aria-hidden="true" />
 }
+
+// The skin previews as still pictures, made by one renderer on the page's thread with Paper's shader
+// compiled once and kept for the session, and live only while the pointer is over a tile. Each live
+// preview starts a WebGL canvas of its own, which would make opening Settings, Appearance a frame of
+// about 50 ms every time.
+const STILL_VERTEX = `#version 300 es
+layout(location = 0) in vec4 a_position;
+uniform vec2 u_resolution;
+uniform float u_scale;
+out vec2 v_objectUV;
+void main() {
+  gl_Position = a_position;
+  v_objectUV = a_position.xy * .5 * (u_resolution / max(u_resolution.x, u_resolution.y)) / u_scale;
+}`
+const stills = new Map<string, HTMLCanvasElement>()
+let stillGl: { gl: WebGL2RenderingContext; programs: Map<string, WebGLProgram> } | null | undefined
+const stillRenderer = (): typeof stillGl => {
+  if (stillGl !== undefined) return stillGl
+  const canvas = document.createElement('canvas')
+  const gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false })
+  if (!gl) return (stillGl = null)
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW)
+  return (stillGl = { gl, programs: new Map() })
+}
+const stillProgram = (gl: WebGL2RenderingContext, programs: Map<string, WebGLProgram>, fragment: string): WebGLProgram | null => {
+  const known = programs.get(fragment)
+  if (known) return known
+  const shader = (type: number, source: string): WebGLShader | null => {
+    const s = gl.createShader(type)
+    if (!s) return null
+    gl.shaderSource(s, source)
+    gl.compileShader(s)
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null
+  }
+  const v = shader(gl.VERTEX_SHADER, STILL_VERTEX)
+  const f = shader(gl.FRAGMENT_SHADER, fragment)
+  const program = gl.createProgram()
+  if (!v || !f || !program) return null
+  gl.attachShader(program, v)
+  gl.attachShader(program, f)
+  gl.bindAttribLocation(program, 0, 'a_position')
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null
+  programs.set(fragment, program)
+  return program
+}
+/** A skin's background at its first frame, w x h pixels, made once and kept. */
+function stillOf(palette: string, dark: boolean, w: number, h: number): HTMLCanvasElement | null {
+  const key = `${palette}|${dark}|${w}x${h}`
+  const known = stills.get(key)
+  if (known) return known
+  const r = stillRenderer()
+  if (!r || w < 1 || h < 1) return null
+  const tokens = dark ? findPalette(palette).dark : findPalette(palette).light
+  const spec = shaderSpec('gradient', tokens, w * h)
+  if (!spec) return null
+  const { gl } = r
+  const program = stillProgram(gl, r.programs, spec.fragment)
+  if (!program) return null
+  gl.canvas.width = w
+  gl.canvas.height = h
+  gl.viewport(0, 0, w, h)
+  gl.useProgram(program)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  const uniforms: Record<string, unknown> = { ...spec.uniforms, u_resolution: [w, h], u_pixelRatio: window.devicePixelRatio || 1, u_time: 0 }
+  for (const [name, value] of Object.entries(uniforms)) {
+    const at = gl.getUniformLocation(program, name)
+    if (!at) continue
+    if (typeof value === 'number') gl.uniform1f(at, value)
+    else if (Array.isArray(value) && Array.isArray(value[0])) gl.uniform4fv(at, (value as number[][]).flat())
+    else if (Array.isArray(value)) {
+      const a = value as number[]
+      if (a.length === 2) gl.uniform2fv(at, a)
+      else if (a.length === 3) gl.uniform3fv(at, a)
+      else if (a.length === 4) gl.uniform4fv(at, a)
+    }
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 6)
+  const out = document.createElement('canvas')
+  out.width = w
+  out.height = h
+  out.getContext('2d')?.drawImage(gl.canvas as HTMLCanvasElement, 0, 0)
+  stills.set(key, out)
+  return out
+}
+// The previews' size (fork-theme.css .noctur-bg-preview), for making them ahead of time.
+const PREVIEW = { w: 112, h: 56 }
+/** Makes the previews of every skin for this theme while the page is idle. */
+function warmStills(dark: boolean): void {
+  const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
+  idle(() => {
+    const dpr = window.devicePixelRatio || 1
+    for (const p of PALETTES) stillOf(p.id, dark, Math.ceil(PREVIEW.w * dpr), Math.ceil(PREVIEW.h * dpr))
+  })
+}
+const StillPreview: React.FC<Props> = (props) => {
+  const host = useRef<HTMLDivElement>(null)
+  const [live, setLive] = useState(false)
+  // Live while the pointer is over the tile (the skin's button).
+  useEffect(() => {
+    const tile = host.current?.closest('.noctur-bg-choice')
+    if (!tile) return undefined
+    const on = (): void => setLive(true)
+    const off = (): void => setLive(false)
+    tile.addEventListener('pointerenter', on)
+    tile.addEventListener('pointerleave', off)
+    return (): void => {
+      tile.removeEventListener('pointerenter', on)
+      tile.removeEventListener('pointerleave', off)
+    }
+  }, [])
+  useLayoutEffect(() => {
+    const el = host.current
+    if (!el) return
+    const dpr = window.devicePixelRatio || 1
+    const w = Math.ceil(el.clientWidth * dpr)
+    const h = Math.ceil(el.clientHeight * dpr)
+    const still = stillOf(props.palette, props.dark, w, h)
+    const canvas = el.querySelector('canvas')
+    if (!still || !canvas) return
+    canvas.width = w
+    canvas.height = h
+    canvas.getContext('2d')?.drawImage(still, 0, 0)
+  }, [props.palette, props.dark])
+  // The live preview goes over the still picture, which stays until the live canvas draws its first
+  // frame: starting a WebGL canvas takes a moment, longer on Windows, and the tile would show its
+  // plain color meanwhile.
+  return (
+    <div ref={host} className="noctur-bg-preview-art" aria-hidden="true">
+      <canvas style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+      {live && <LivePreview {...props} />}
+    </div>
+  )
+}
+
+export const BackgroundPreview: React.FC<Props> = (props) =>
+  props.kind === 'gradient' ? <StillPreview {...props} /> : <LivePreview {...props} />
 
 export default Background

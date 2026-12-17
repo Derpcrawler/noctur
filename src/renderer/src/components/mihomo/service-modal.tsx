@@ -134,32 +134,33 @@ const ServiceModal: React.FC<Props> = (props) => {
     }
   }
 
+  // Noctur: status badges are tinted with the skin's status colors, which keep 4.5:1 in both themes.
   const getServiceStatusBadgeClass = (): string => {
-    if (status === null) return 'bg-muted-foreground text-white animate-pulse'
+    if (status === null) return 'bg-muted-foreground/15 text-foreground animate-pulse'
     switch (status) {
       case 'running':
-        return 'bg-success text-white'
+        return 'bg-success/15 text-(--noctur-ok)'
       case 'stopped':
-        return 'bg-warning text-white'
+        return 'bg-warning/10 text-(--noctur-warn)'
       case 'not-installed':
-        return 'bg-destructive text-white'
+        return 'bg-destructive/15 text-(--noctur-bad)'
       case 'need-init':
-        return 'bg-warning text-white'
+        return 'bg-warning/10 text-(--noctur-warn)'
       default:
-        return 'bg-muted-foreground text-white'
+        return 'bg-muted-foreground/15 text-foreground'
     }
   }
 
   const getConnectionBadgeClass = (): string => {
     switch (connectionStatus) {
       case 'checking':
-        return 'bg-muted-foreground text-white animate-pulse'
+        return 'bg-muted-foreground/15 text-foreground animate-pulse'
       case 'connected':
-        return 'bg-success text-white'
+        return 'bg-success/15 text-(--noctur-ok)'
       case 'disconnected':
-        return 'bg-destructive text-white'
+        return 'bg-destructive/15 text-(--noctur-bad)'
       default:
-        return 'bg-muted-foreground text-white'
+        return 'bg-muted-foreground/15 text-foreground'
     }
   }
 
@@ -280,7 +281,6 @@ const ServiceModal: React.FC<Props> = (props) => {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="border-warning text-warning hover:bg-warning/10"
                   onClick={() => handleAction(onStop)}
                   disabled={loading}
                 >
@@ -290,7 +290,7 @@ const ServiceModal: React.FC<Props> = (props) => {
               ) : (
                 <Button
                   size="sm"
-                  className="bg-success text-white hover:bg-success/90 shadow-sm"
+                  className="shadow-sm"
                   onClick={() => handleAction(onStart, true)}
                   disabled={loading}
                 >

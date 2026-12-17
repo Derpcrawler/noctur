@@ -1,0 +1,672 @@
+/* Eclipse skin: Noctur's colors with the tactile glass and metal controls of the Eclipse UI kit
+   (recolored to Noctur's blue). Imported after fork-theme.css; every rule needs
+   data-palette='eclipse' on <html> (noctur/palettes.ts).
+   - Controls you press (buttons, the chosen segment) are a flat raised surface under a thin
+     gradient rim; the primary button is polished metal.
+   - Switches are a satin metal track with its own rim, a pearl knob when on, and a metal disc in a
+     groove when off (pale in light).
+   - Cards are frosted as in Noctur, with a faint rim lit at the top left corner, and a soft light
+     on the edge that follows the pointer (noctur/card-light.ts).
+   The sidebar's background, and with it the native window glass on macOS and Windows, and the
+   moving gradient behind the main area stay as the other skins draw them. */
+
+:root[data-palette='eclipse'] {
+  --ec-pill: 999px;
+  --ec-speed: 180ms;
+  --ec-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Dark: graphite surfaces with moonlight rims. */
+:root.dark[data-palette='eclipse'] {
+  --ec-rim: linear-gradient(
+    155deg,
+    rgb(246 249 255 / 0.48) 0%,
+    rgb(219 223 234 / 0.12) 28%,
+    rgb(197 200 210 / 0.08) 72%,
+    rgb(242 245 254 / 0.26) 100%
+  );
+  /* Glass controls (the chosen segment, secondary buttons): a flat raised surface under the rim,
+     with a faint top edge and a small shadow. */
+  --ec-glass: linear-gradient(rgb(58 60 68), rgb(58 60 68));
+  --ec-gloss: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.35);
+  --ec-hover-bright: 1.09;
+  --ec-recess: inset 0 1px 3px rgb(0 0 0 / 0.58), 0 1px 0 rgb(255 255 255 / 0.06);
+  --ec-field: rgb(14 15 19 / 0.72);
+  --ec-field-side: rgb(0 0 0 / 0.28);
+  --ec-pop: #1d1e22;
+  --ec-depth: 0 14px 36px rgb(0 0 0 / 0.48), 0 3px 6px rgb(0 0 0 / 0.36);
+  --ec-menu-shadow:
+    0 16px 42px rgb(0 0 0 / 0.52), 0 2px 8px rgb(0 0 0 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --ec-dialog-shadow: 0 24px 72px rgb(0 0 0 / 0.62), inset 0 1px 0 rgb(255 255 255 / 0.12);
+
+  /* Cards: a faint rim, lit at the top left corner, over an even hairline. Under the pointer the
+     whole card lifts a little (--ec-lift), and a cool white glimmer on its edge follows the pointer
+     (noctur/card-light.ts). */
+  --ec-card-border: rgb(255 255 255 / 0.1);
+  --ec-card-rim: linear-gradient(
+    150deg,
+    rgb(246 249 255 / 0.3) 0%,
+    rgb(219 223 234 / 0.05) 30%,
+    transparent 62%,
+    rgb(242 245 254 / 0.12) 100%
+  );
+  --ec-glint: 236 241 255;
+  --ec-glint-edge: 0.7;
+  --ec-lift: 255 255 255;
+  --ec-lift-a: 0.045;
+  --ec-card-border-hover: rgb(255 255 255 / 0.2);
+  --ec-card-hi: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --ec-card-depth: 0 2px 10px rgb(0 0 0 / 0.22), 0 1px 2px rgb(0 0 0 / 0.16);
+
+  /* Navigation: translucent glass selection that preserves native macOS/Windows vibrancy. */
+  --ec-nav-active: rgb(255 255 255 / 0.11);
+  --ec-nav-active-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --ec-subnav-active: rgb(255 255 255 / 0.08);
+  --ec-subnav-active-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+
+  /* Primary: polished moonlight pearl. */
+  --ec-primary: linear-gradient(172deg, #fefeff 0%, #eceff8 28%, #d2d7e5 65%, #f3f6fd 100%);
+  --ec-primary-fg: #181a21;
+  --ec-primary-shadow:
+    inset 0 1px 1px #ffffff, inset 0 -1px 2px rgb(100 110 142 / 0.32), 0 2px 6px rgb(0 0 0 / 0.34);
+
+  /* Switches, as the kit draws them: a satin metal track with its own rim; on, a pearl knob with a
+     lit edge; off, a dark metal disc with a split reflection, in a deep groove. */
+  --ec-track-off: linear-gradient(160deg, #161618, #37383c);
+  --ec-track-off-shadow: inset 0 3px 6px rgb(0 0 0 / 0.53), 0 1px 0 rgb(255 255 255 / 0.12);
+  --ec-track-on: linear-gradient(145deg, #8e9ac0, #d6e0fe 75%, #a5b0ce);
+  --ec-track-on-shadow: inset 0 2px 4px rgb(59 68 99 / 0.4), 0 0 14px rgb(187 202 250 / 0.11);
+  --ec-track-ok: linear-gradient(145deg, #5f9c80, #bfeed6 75%, #79b496);
+  --ec-track-ok-shadow: inset 0 2px 4px rgb(30 74 53 / 0.4), 0 0 14px rgb(143 224 184 / 0.11);
+  --ec-switch-rim: linear-gradient(
+    144deg,
+    rgb(246 249 255 / 0.6),
+    rgb(219 223 234 / 0.14) 19%,
+    rgb(197 200 210 / 0.1) 68%,
+    rgb(242 245 254 / 0.4) 100%
+  );
+  --ec-knob-off:
+    linear-gradient(
+      160deg,
+      rgb(246 248 254 / 0.53),
+      transparent 49%,
+      rgb(41 43 50 / 0.33) 50%,
+      transparent 80%
+    ),
+    radial-gradient(circle at 64% 72%, #858a98, #37383a 61%, #87898f);
+  --ec-knob-on: linear-gradient(157deg, #ffffff, #f0f3fb 55%, #b4bacc);
+  --ec-knob-shadow:
+    0 1px 4px rgb(0 0 0 / 0.53), inset 0 1px 1px #ffffff, inset 0 -1px 2px rgb(255 255 255 / 0.47);
+
+  --ec-bar: linear-gradient(90deg, #6f84c9, #a9bcff);
+  --ec-bar-hi: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+
+/* Light: pearl surfaces. */
+:root:not(.dark)[data-palette='eclipse'] {
+  --ec-rim: linear-gradient(
+    155deg,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(110 120 150 / 0.24) 38%,
+    rgb(110 120 150 / 0.28) 72%,
+    rgb(255 255 255 / 0.85) 100%
+  );
+  --ec-glass: linear-gradient(#ffffff, #ffffff);
+  --ec-gloss: 0 1px 2px rgb(30 36 58 / 0.14), 0 0 0 0.5px rgb(30 36 58 / 0.1);
+  --ec-hover-bright: 1.02;
+  --ec-recess: inset 0 1px 3px rgb(35 42 66 / 0.14), 0 1px 0 rgb(255 255 255 / 0.9);
+  --ec-field: rgb(228 231 240 / 0.82);
+  --ec-field-input: rgb(239 241 247 / 0.88);
+  --ec-field-side: rgb(35 45 78 / 0.07);
+  --ec-pop: #fbfbfd;
+  --ec-depth: 0 12px 28px rgb(42 50 76 / 0.12), 0 2px 6px rgb(42 50 76 / 0.08);
+  --ec-menu-shadow:
+    0 16px 38px rgb(35 42 66 / 0.15), 0 2px 8px rgb(35 42 66 / 0.08), inset 0 1px 0 #ffffff;
+  --ec-dialog-shadow:
+    0 24px 64px rgb(35 42 66 / 0.2), 0 4px 12px rgb(35 42 66 / 0.08), inset 0 1px 0 #ffffff;
+
+  /* Cards: as in dark; a white glimmer would vanish on a white card, so it is moonlight blue, and the
+     lift is more of the white surface. */
+  --ec-card-border: rgb(35 45 78 / 0.1);
+  --ec-card-rim: linear-gradient(
+    150deg,
+    rgb(255 255 255 / 0.95) 0%,
+    transparent 35%,
+    transparent 65%,
+    rgb(120 132 170 / 0.14) 100%
+  );
+  --ec-glint: 63 91 184;
+  --ec-glint-edge: 0.55;
+  --ec-lift: 255 255 255;
+  --ec-lift-a: 0.45;
+  --ec-card-border-hover: rgb(35 45 78 / 0.22);
+  --ec-card-hi: inset 0 1px 0 rgb(255 255 255 / 0.8);
+  --ec-card-depth: 0 2px 10px rgb(45 55 85 / 0.06), 0 1px 2px rgb(45 55 85 / 0.04);
+
+  /* Navigation: a translucent white tile over the sidebar glass. */
+  --ec-nav-active: rgb(255 255 255 / 0.84);
+  --ec-nav-active-shadow:
+    inset 0 1px 0 #ffffff, inset 0 0 0 1px rgb(35 45 78 / 0.08), 0 1px 3px rgb(35 45 78 / 0.07);
+  --ec-subnav-active: rgb(255 255 255 / 0.7);
+  --ec-subnav-active-shadow: inset 0 0 0 1px rgb(35 45 78 / 0.08), 0 1px 2px rgb(35 45 78 / 0.04);
+
+  /* Primary: dark polished graphite. */
+  --ec-primary: linear-gradient(168deg, #434650 0%, #1d1e24 58%, #32343c 100%);
+  --ec-primary-fg: #fafbff;
+  --ec-primary-shadow:
+    inset 0 1px 1px rgb(247 249 255 / 0.26), inset 0 -1px 2px rgb(0 0 0 / 0.45),
+    0 2px 6px rgb(35 42 66 / 0.24);
+
+  /* Switches: off is a pale recessed groove with a silver disc, which sits better on the light
+     page than the dark one; the satin track is a little deeper so it holds against the page. */
+  --ec-track-off: linear-gradient(160deg, #cdd1dc, #e7e9f0);
+  --ec-track-off-shadow: inset 0 2px 4px rgb(35 42 66 / 0.24), 0 1px 0 #ffffff;
+  --ec-track-on: linear-gradient(145deg, #7f8fc2, #cdd8fb 75%, #98a6d2);
+  --ec-track-on-shadow: inset 0 2px 4px rgb(40 52 96 / 0.38), 0 0 10px rgb(63 91 184 / 0.1);
+  --ec-track-ok: linear-gradient(145deg, #4f9373, #a9e3c4 75%, #69a888);
+  --ec-track-ok-shadow: inset 0 2px 4px rgb(20 64 44 / 0.38), 0 0 10px rgb(22 163 74 / 0.1);
+  --ec-switch-rim: linear-gradient(
+    140deg,
+    #ffffff,
+    rgb(147 153 169 / 0.36) 40%,
+    rgb(150 157 178 / 0.33) 69%,
+    #ffffff
+  );
+  --ec-knob-off:
+    linear-gradient(
+      160deg,
+      rgb(255 255 255 / 0.75),
+      transparent 49%,
+      rgb(70 78 100 / 0.16) 50%,
+      transparent 80%
+    ),
+    radial-gradient(circle at 64% 72%, #eceef3, #b8bcc8 61%, #e4e6ec);
+  --ec-knob-on: linear-gradient(157deg, #ffffff, #f0f3fb 55%, #b4bacc);
+  --ec-knob-shadow:
+    0 1px 3px rgb(32 37 58 / 0.45), inset 0 1px 1px #ffffff,
+    inset 0 -1px 2px rgb(255 255 255 / 0.47);
+
+  --ec-bar: linear-gradient(90deg, #3f5bb8, #738bda);
+  --ec-bar-hi: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+/* The rim on controls you press: a 1 px gradient ring drawn by a masked pseudo element, so the
+   inside keeps its own surface. Cards have their own ring below; sidebar rows have none. The ring's
+   list is in :where(), so rules for one kind of control (the glass buttons' glimmer) can change it. */
+:root[data-palette='eclipse']
+  :is(
+    [data-slot='button']:not([data-variant='ghost'], [data-variant='link']),
+    [data-slot='alert-dialog-action'],
+    .nh-connect,
+    .noctur-btn,
+    .noctur-update-btn,
+    [data-slot='tabs-list'][data-variant='default'] [data-slot='tabs-trigger'][data-state='active'],
+    .noctur-mode button[aria-pressed='true'],
+    .noctur-seg button[aria-pressed='true']
+  ) {
+  position: relative;
+}
+:root[data-palette='eclipse']
+  :where(
+    [data-slot='button']:not([data-variant='ghost'], [data-variant='link']),
+    [data-slot='alert-dialog-action'],
+    .nh-connect,
+    .noctur-btn,
+    .noctur-update-btn,
+    [data-slot='tabs-list'][data-variant='default'] [data-slot='tabs-trigger'][data-state='active'],
+    .noctur-mode button[aria-pressed='true'],
+    .noctur-seg button[aria-pressed='true']
+  )::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--ec-rim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Cards: frosted surfaces with a 1 px edge drawn by a masked ring in place of the border, so the
+   ring can carry a faint rim and the pointer's light. The base theme sets the cards' border and
+   background with long selectors, so these start with html:root and [data-bg] to come first. */
+@property --ec-glow {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+html:root[data-palette='eclipse'][data-palette]
+  :is(.noctur-content [data-slot='card'], .noctur-card, [data-slot='card']) {
+  position: relative;
+  border-color: transparent;
+  border-radius: 14px;
+  box-shadow: var(--ec-card-hi), var(--ec-card-depth);
+  transition:
+    --ec-glow 380ms var(--ec-ease),
+    border-color 150ms;
+}
+html:root[data-palette='eclipse'][data-palette][data-bg]
+  :is(.noctur-content [data-slot='card'], .noctur-card) {
+  border-color: transparent;
+}
+html:root[data-palette='eclipse'][data-palette] :is([data-slot='card'], .noctur-card)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      150px circle at var(--ec-mx, -999px) var(--ec-my, -999px),
+      rgb(var(--ec-glint) / calc(var(--ec-glint-edge) * var(--ec-glow))),
+      transparent 70%
+    ),
+    var(--ec-card-rim), linear-gradient(var(--ec-card-border) 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* The lift: an even tint over the card's own background color, faded in and out with the glow. */
+html:root[data-palette='eclipse'][data-palette][data-bg]
+  :is(.noctur-content [data-slot='card'], .noctur-card) {
+  background-image: linear-gradient(
+    rgb(var(--ec-lift) / calc(var(--ec-lift-a) * var(--ec-glow))),
+    rgb(var(--ec-lift) / calc(var(--ec-lift-a) * var(--ec-glow)))
+  );
+}
+html:root[data-palette='eclipse'][data-palette] [data-ec-lit] {
+  --ec-glow: 1;
+}
+:root[data-palette='eclipse'][data-palette] .nh-gtile:hover,
+:root[data-palette='eclipse'][data-palette] .nh-gtile[data-open] {
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-palette='eclipse'][data-palette] :is([data-slot='card'], .noctur-card) {
+    transition: none;
+  }
+}
+
+/* Buttons: pills. They have no border, so the ring sits on the outer edge. */
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='button'],
+    [data-slot='alert-dialog-action'],
+    .nh-connect,
+    .noctur-btn,
+    .noctur-update-btn
+  ):not([data-variant='link']) {
+  border-radius: var(--ec-pill);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='button'], [data-slot='alert-dialog-action'])[data-variant][data-size]:is(
+    [data-size='default'],
+    [data-size='sm'],
+    [data-size='lg']
+  ):not(.noctur-own-size, .noctur-own-size *) {
+  border-radius: var(--ec-pill);
+  padding-inline: 14px;
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='button'], [data-slot='alert-dialog-action'])[data-variant][data-size^='icon']:not(
+    .noctur-own-size,
+    .noctur-own-size *
+  ) {
+  border-radius: 50%;
+}
+/* Buttons embedded inside rectangular 10 px input groups stay softly squared. */
+:root[data-palette='eclipse'][data-palette] [data-slot='input-group'] [data-slot='button'] {
+  border-radius: 6px;
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='button'], [data-slot='alert-dialog-action'])[data-variant='default']:not(
+    [data-size^='icon']
+  ),
+:root[data-palette='eclipse'][data-palette] .nh-connect.primary,
+:root[data-palette='eclipse'][data-palette] .noctur-btn.primary,
+:root[data-palette='eclipse'][data-palette] .noctur-update-btn {
+  border: 0;
+  background: var(--ec-primary);
+  color: var(--ec-primary-fg);
+  font-weight: 600;
+  box-shadow: var(--ec-primary-shadow);
+  transition:
+    filter var(--ec-speed),
+    transform var(--ec-speed) var(--ec-ease),
+    box-shadow var(--ec-speed);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='button'], [data-slot='alert-dialog-action'])[data-variant='default']:not(
+    [data-size^='icon']
+  ):hover:not(:disabled),
+:root[data-palette='eclipse'][data-palette] .nh-connect.primary:hover:not(:disabled),
+:root[data-palette='eclipse'][data-palette] .noctur-btn.primary:hover:not(:disabled),
+:root[data-palette='eclipse'][data-palette] .noctur-update-btn:hover:not(:disabled) {
+  background: var(--ec-primary);
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    .nh-connect:not(.primary),
+    .noctur-btn:not(.primary)
+  ),
+:root[data-palette='eclipse'][data-palette]
+  .noctur-rows
+  [data-slot='button'][data-variant='default'] {
+  border: 0;
+  background: var(--ec-glass);
+  color: var(--p-fg);
+  box-shadow: var(--ec-gloss);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition:
+    filter var(--ec-speed),
+    transform var(--ec-speed) var(--ec-ease),
+    box-shadow var(--ec-speed),
+    --ec-glow 300ms var(--ec-ease);
+}
+/* Their rim also carries the pointer's glimmer (noctur/card-light.ts): smaller than a card's to
+   suit their size, and stronger, since a 1 px rim on a small button shows little of it. */
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    .nh-connect:not(.primary),
+    .noctur-btn:not(.primary)
+  )::before,
+:root[data-palette='eclipse'][data-palette]
+  .noctur-rows
+  [data-slot='button'][data-variant='default']::before {
+  background:
+    radial-gradient(
+      56px circle at var(--ec-mx, -999px) var(--ec-my, -999px),
+      rgb(var(--ec-glint) / calc(min(1, var(--ec-glint-edge) + 0.3) * var(--ec-glow))),
+      transparent 70%
+    ),
+    var(--ec-rim);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='button'][data-variant='outline'],
+    [data-slot='button'][data-variant='secondary'],
+    .nh-connect:not(.primary),
+    .noctur-btn:not(.primary)
+  ):hover:not(:disabled),
+:root[data-palette='eclipse'][data-palette]
+  .noctur-rows
+  [data-slot='button'][data-variant='default']:hover:not(:disabled) {
+  background: var(--ec-glass);
+  filter: brightness(var(--ec-hover-bright));
+  transform: translateY(-1px);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='button']:not([data-variant='ghost'], [data-variant='link']),
+    [data-slot='alert-dialog-action'],
+    .nh-connect,
+    .noctur-btn,
+    .noctur-update-btn
+  ):active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+  box-shadow: var(--ec-recess);
+}
+
+/* Switches: 40 by 24 px with a 20 px knob, so the kit's detail still reads at desktop size. The
+   knob rolls across with a slight overshoot and squashes while pressed, as in the kit. */
+:root[data-palette='eclipse'][data-palette] :is([data-slot='switch'], .noctur-switch) {
+  position: relative;
+  border: 0;
+  border-radius: var(--ec-pill);
+  background: var(--ec-track-off);
+  box-shadow: var(--ec-track-off-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition:
+    box-shadow 280ms,
+    filter var(--ec-speed);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='switch'][data-size='default'], .noctur-switch) {
+  width: 40px;
+  height: 24px;
+}
+:root[data-palette='eclipse'][data-palette] :is([data-slot='switch'], .noctur-switch)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--ec-switch-rim);
+  opacity: 0.55;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+:root[data-palette='eclipse'][data-palette] [data-slot='switch'][data-state='unchecked'] {
+  background: var(--ec-track-off);
+  border-color: transparent;
+}
+:root[data-palette='eclipse'][data-palette] [data-slot='switch'][data-state='checked'] {
+  background: var(--ec-track-on);
+  box-shadow: var(--ec-track-on-shadow);
+}
+:root[data-palette='eclipse'][data-palette] .noctur-switch[aria-checked='true'] {
+  background: var(--ec-track-ok);
+  box-shadow: var(--ec-track-ok-shadow);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='switch'], .noctur-switch):hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+:root[data-palette='eclipse'][data-palette] :is([data-slot='switch-thumb'], .noctur-switch i) {
+  width: 20px;
+  height: 20px;
+  background: var(--ec-knob-off);
+  box-shadow: var(--ec-knob-shadow);
+  translate: none;
+  transition:
+    transform 380ms cubic-bezier(0.24, 0.86, 0.27, 1.14),
+    scale 150ms,
+    background 200ms;
+}
+:root[data-palette='eclipse'][data-palette] [data-slot='switch-thumb'][data-state='unchecked'] {
+  transform: translateX(2px);
+}
+:root[data-palette='eclipse'][data-palette] [data-slot='switch-thumb'][data-state='checked'],
+:root[data-palette='eclipse'][data-palette] .noctur-switch[aria-checked='true'] i {
+  background: var(--ec-knob-on);
+  transform: translateX(18px);
+}
+:root[data-palette='eclipse'][data-palette] .noctur-switch i {
+  top: 2px;
+  left: 0;
+  transform: translateX(2px);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='switch'], .noctur-switch):active
+  :is([data-slot='switch-thumb'], i) {
+  scale: 1.08 0.94;
+}
+
+/* Segmented controls and tab bars: a recessed groove with the chosen segment raised in it. */
+:root[data-palette='eclipse'][data-palette] [data-slot='tabs-list'][data-variant='default'],
+:root[data-palette='eclipse'][data-palette] .noctur-mode,
+:root[data-palette='eclipse'][data-palette] .noctur-seg {
+  border: 1px solid var(--noctur-line);
+  border-radius: var(--ec-pill);
+  background: var(--ec-field);
+  box-shadow: var(--ec-recess);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-palette='eclipse'][data-palette] .noctur-side .noctur-mode,
+:root[data-palette='eclipse'][data-palette] .noctur-side .noctur-seg {
+  background: var(--ec-field-side);
+}
+:root[data-palette='eclipse'][data-palette] [data-slot='tabs-list'][data-variant='default'] {
+  height: 30px;
+  padding: 2px;
+}
+:root[data-palette='eclipse'][data-palette]
+  [data-slot='tabs-list'][data-variant='default']
+  [data-slot='tabs-trigger'] {
+  border-radius: var(--ec-pill);
+  padding-inline: 10px;
+  border: 0;
+}
+:root[data-palette='eclipse'][data-palette]
+  [data-slot='tabs-list'][data-variant='default']
+  [data-slot='tabs-trigger'][data-state='active'],
+:root[data-palette='eclipse'][data-palette] .noctur-mode button[aria-pressed='true'],
+:root[data-palette='eclipse'][data-palette] .noctur-seg button[aria-pressed='true'] {
+  border: 0;
+  background: var(--ec-glass);
+  box-shadow: var(--ec-gloss);
+  color: var(--p-fg);
+}
+/* The two sidebar controls fill the sidebar's width, so each segment is about 95 px wide: as pills
+   they turn into long capsules. They take rounded corners instead, the segment's corner the
+   groove's less its 3 px padding, so the two curves run parallel. Short segmented controls
+   elsewhere stay pills, as in the kit. */
+:root[data-palette='eclipse'][data-palette] .noctur-mode,
+:root[data-palette='eclipse'][data-palette] .noctur-seg {
+  padding: 3px;
+  border-radius: 11px;
+}
+:root[data-palette='eclipse'][data-palette] .noctur-mode button,
+:root[data-palette='eclipse'][data-palette] .noctur-seg button {
+  border-radius: 8px;
+}
+
+/* Fields: recessed wells. */
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='input'],
+    input[class*='file:text-foreground'],
+    [data-slot='select-trigger'],
+    [data-slot='input-group'],
+    [data-slot='textarea']
+  ) {
+  border-color: var(--noctur-line-strong);
+  background: var(--ec-field-input, var(--ec-field));
+  box-shadow: var(--ec-recess);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='input'],
+    input[class*='file:text-foreground'],
+    [data-slot='select-trigger'],
+    [data-slot='input-group']
+  ) {
+  border-radius: 10px;
+}
+:root[data-palette='eclipse'][data-palette]
+  [data-slot='input-group']
+  [data-slot='input-group-control'] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Menus, the group menu on Home (.ngm) and dialogs: an opaque raised surface with a lit top edge. */
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='select-content'],
+    [data-slot='popover-content'],
+    .ngm
+  ) {
+  border-color: var(--noctur-line-strong);
+  border-radius: 14px;
+  background: var(--ec-pop);
+  box-shadow: var(--ec-menu-shadow);
+}
+:root[data-palette='eclipse'][data-palette]
+  :is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='select-item'],
+    .ngm-item
+  ) {
+  border-radius: 8px;
+}
+:root[data-palette='eclipse'][data-palette]
+  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+  border-color: var(--noctur-line-strong);
+  border-radius: 18px;
+  background: var(--ec-pop);
+  box-shadow: var(--ec-dialog-shadow);
+}
+:root[data-palette='eclipse'] [data-slot='dialog-overlay'],
+:root[data-palette='eclipse'] [data-slot='alert-dialog-overlay'] {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* Sidebar and the Settings index: the current item is a quiet tile, so the native glass shows. */
+:root[data-palette='eclipse'] .noctur-nav button {
+  border-radius: 10px;
+}
+:root[data-palette='eclipse'][data-palette] .noctur-nav button[aria-current='page'] {
+  background: var(--ec-nav-active);
+  box-shadow: var(--ec-nav-active-shadow);
+  color: var(--p-fg);
+}
+:root[data-palette='eclipse'][data-palette]
+  .noctur-nav
+  button[aria-current='page']
+  .noctur-nav-icon {
+  color: var(--p-accent);
+}
+:root[data-palette='eclipse'] .noctur-subnav button {
+  border-radius: 8px;
+}
+:root[data-palette='eclipse'][data-palette] .noctur-subnav button[aria-current='true'] {
+  background: var(--ec-subnav-active);
+  box-shadow: var(--ec-subnav-active-shadow);
+  color: var(--p-fg);
+}
+:root[data-palette='eclipse'] .noctur-conn {
+  border-radius: 14px;
+}
+
+/* Bars: a recessed groove with a polished fill. */
+:root[data-palette='eclipse'] :is(.nh-bar, .np-bar, .noctur-update-bar) {
+  border-radius: var(--ec-pill);
+  background: var(--ec-field);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.28);
+}
+:root:not(.dark)[data-palette='eclipse'] :is(.nh-bar, .np-bar, .noctur-update-bar) {
+  box-shadow: inset 0 1px 2px rgb(35 42 66 / 0.14);
+}
+:root[data-palette='eclipse'] :is(.nh-bar, .np-bar, .noctur-update-bar) i {
+  border-radius: var(--ec-pill);
+  background: var(--ec-bar);
+  box-shadow: var(--ec-bar-hi);
+}
+
+/* Chips: pills. */
+:root[data-palette='eclipse'] .noctur-chip {
+  border-radius: var(--ec-pill);
+  padding-inline: 9px;
+}

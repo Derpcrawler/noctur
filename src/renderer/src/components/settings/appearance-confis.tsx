@@ -68,7 +68,7 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
     customTheme = 'default.css',
     palette = DEFAULT_PALETTE,
     background,
-    backgroundDots,
+    liquidGlass,
     navIcons = true,
     backgroundFps = DEFAULT_FPS,
     homeGroups = 'tiles',
@@ -77,7 +77,7 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
     addressLookup,
     appTheme = 'system'
   } = appConfig || {}
-  const bg = resolveBackground(background, backgroundDots)
+  const bgKind = resolveBackground(background)
   const [localShowFloating, setLocalShowFloating] = useState(showFloating)
   // Custom frame rate: chosen, or a saved rate that is not one of the presets.
   const [customFps, setCustomFps] = useState(!FPS_PRESETS.includes(backgroundFps))
@@ -141,28 +141,26 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
         {customTheme === 'default.css' && (
           <>
             <SettingItem title={t('noctur.appearance.skin')} divider>
-              {/* Each skin with its own moving background, and Plain: the page color of the skin
-                  last chosen, nothing moving. The dots switch carries over. */}
+              {/* Each skin with its own moving background (Eclipse, Void), and Plain: the page
+                  color of the skin last chosen, nothing moving. */}
               <div className="noctur-bg-choices" role="radiogroup">
                 {PALETTES.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     role="radio"
-                    aria-checked={bg.kind !== 'flat' && findPalette(palette).id === p.id}
+                    aria-checked={bgKind === 'gradient' && findPalette(palette).id === p.id}
                     className="noctur-bg-choice"
                     onClick={() =>
                       patchAppConfig({
                         palette: p.id,
-                        background: 'gradient',
-                        backgroundDots: bg.dots
+                        background: 'gradient'
                       })
                     }
                   >
                     <span className="noctur-bg-preview">
                       <BackgroundPreview
                         kind="gradient"
-                        dots={bg.dots}
                         palette={p.id}
                         dark={resolvedTheme !== 'light'}
                         fps={backgroundFps}
@@ -174,9 +172,9 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={bg.kind === 'flat'}
+                  aria-checked={bgKind === 'flat'}
                   className="noctur-bg-choice"
-                  onClick={() => patchAppConfig({ background: 'flat', backgroundDots: bg.dots })}
+                  onClick={() => patchAppConfig({ background: 'flat' })}
                 >
                   <span className="noctur-bg-preview">
                     <span className="noctur-bg-preview-art" />
@@ -185,17 +183,17 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
                 </button>
               </div>
             </SettingItem>
-            {bg.kind !== 'flat' && (
-              <SettingItem title={t('noctur.appearance.dots')} divider>
-                <Switch
-                  checked={bg.dots}
-                  onCheckedChange={(v) =>
-                    patchAppConfig({ background: bg.kind, backgroundDots: v })
-                  }
-                />
-              </SettingItem>
-            )}
-            {bg.kind !== 'flat' && (
+            {/* Noctur: the liquid glass, or the skin's frosted CSS look for slower computers
+                (glass-on.ts). Plain has no moving background to bend, so it is always off there. */}
+            <SettingItem title={t('noctur.appearance.liquidGlass')} divider>
+              <Switch
+                checked={bgKind === 'gradient' && liquidGlass !== false}
+                disabled={bgKind !== 'gradient'}
+                onCheckedChange={(v) => patchAppConfig({ liquidGlass: v })}
+              />
+            </SettingItem>
+            <div className="noctur-row-note">{t('noctur.appearance.liquidGlassHelp')}</div>
+            {bgKind === 'gradient' && (
               <SettingItem title={t('noctur.appearance.fps')} divider>
                 <div className="flex items-center gap-2">
                   {customFps && (
@@ -304,7 +302,7 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
           actions={
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="icon-sm" variant="ghost">
+                <Button size="icon-sm" variant="ghost" aria-label={t('settings.appearance.showFloatingWindowHelp')}>
                   <MessageCircleQuestionMark className="text-lg" />
                 </Button>
               </TooltipTrigger>
@@ -346,15 +344,17 @@ const AppearanceConfig: React.FC<AppearanceConfigProps> = (props) => {
             />
           </SettingItem>
         )}
-        <SettingItem title={t('settings.appearance.disableTrayIcon')} divider>
+        {/* Noctur: shown as Show Tray Icon (on: the icon shows), like Show Dock Icon beside it; the
+            setting it keeps is still disableTray. */}
+        <SettingItem title={t('settings.appearance.showTrayIcon')} divider>
           <Switch
-            checked={disableTray}
+            checked={!disableTray}
             onCheckedChange={async (value) => {
-              await patchAppConfig({ disableTray: value })
+              await patchAppConfig({ disableTray: !value })
               if (value) {
-                closeTrayIcon()
-              } else {
                 showTrayIcon()
+              } else {
+                closeTrayIcon()
               }
             }}
           />

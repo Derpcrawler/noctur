@@ -4,7 +4,13 @@ export default {
       credits:
         'Noctur — изменённая версия Koala Clash от coolcoala, основанного на Sparkle от xishang0128 и Mihomo Party от pompurin404. Распространяется по лицензии GPL-3.0.'
     },
-    profile: { every: 'каждые {{interval}}' },
+    profile: {
+      every: 'каждые {{interval}}',
+      inUse: 'Используется',
+      left: 'осталось',
+      localFile: 'Локальный файл',
+      edited: 'изменён {{time}}'
+    },
     core: {
       upToDate: '{{version}}, совпадает со встроенным',
       title: 'Ядро',
@@ -17,7 +23,7 @@ export default {
       downloaded: 'Теперь используется mihomo {{version}}',
       use: 'Использовать',
       remove: 'Удалить',
-      note: 'Ядро скачивается с GitHub MetaCubeX и проверяется по SHA-256, который публикует GitHub. Пароль запрашивается один раз для каждого ядра, чтобы оно могло работать в режиме TUN.'
+      note: 'Ядро скачивается с GitHub MetaCubeX и проверяется по SHA-256, который публикует GitHub. Пароль запрашивается один раз для каждого ядра, чтобы оно могло запускать TUN.'
     },
     update: {
       available: 'Доступна новая версия Noctur:',
@@ -43,8 +49,10 @@ export default {
     },
     appearance: {
       skin: 'Оформление',
-      dots: 'Шейдер точечной матрицы',
       flat: 'Без фона',
+      liquidGlass: 'Жидкое стекло',
+      liquidGlassHelp:
+        'Стекло, которое преломляет движущийся фон. На слабых компьютерах его можно выключить: останется более лёгкое матовое стекло. С вариантом «Без фона» стекло всегда матовое.',
       navIcons: 'Значки в боковой панели',
       fps: 'Частота кадров фона',
       fpsUnit: 'к/с',
@@ -58,7 +66,7 @@ export default {
       tiles: 'Плитки',
       addresses: 'IP-адреса на главной',
       addressesHelp:
-        'Ваш IP запрашивается напрямую, мимо прокси, у ipwho.is, api4.ipify.org и api6.ipify.org. IP прокси запрашивается через основную группу прокси у api-ipv4.ip.sb и api-ipv6.ip.sb. Эти сервисы видят адрес, с которого пришёл запрос. Результат хранится 10 минут.'
+        'Ваш IP запрашивается напрямую, мимо прокси, у ipwho.is, api4.ipify.org и api6.ipify.org, а если ipwho.is не отвечает, у ipinfo.io. IP прокси запрашивается через основную группу прокси у api-ipv4.ip.sb и api-ipv6.ip.sb. Эти сервисы видят адрес, с которого пришёл запрос. Результат хранится 10 минут.'
     },
     settings: {
       connection: 'Подключение',
@@ -96,6 +104,8 @@ export default {
       all: 'Все',
       noConnections: 'Пока нет соединений',
       showServers: 'Показать серверы',
+      picksItself: 'Эта группа выбирает сервер сама.',
+      direct: 'Напрямую',
       timeout: 'Тайм-аут',
       yourIp: 'Ваш IP',
       proxyIp: 'IP прокси',
@@ -115,12 +125,13 @@ export default {
       inGlobal: 'Недоступно в глобальном режиме',
       askTitle: 'Показывать ваши IP-адреса?',
       askText:
-        'Noctur спросит у ipwho.is и ip.sb, какие адреса видят сайты без прокси и через него.',
+        'Noctur спросит у ipwho.is, ipify.org, ipinfo.io и ip.sb, какие адреса видят сайты без прокси и через него.',
       askYes: 'Показывать',
       askNo: 'Не сейчас'
     },
     rule: 'Правила',
     global: 'Глобально',
+    ruleOrGlobal: 'Правила или глобально',
     connected: 'Подключено',
     connecting: 'Подключение',
     disconnected: 'Отключено',
@@ -142,6 +153,7 @@ export default {
     update: 'Обновить',
     search: 'Поиск',
     filter: 'Фильтр',
+    noMatches: 'Ничего не найдено',
     refresh: 'Обновить',
     upload: 'Загрузить',
     download: 'Скачать',
@@ -222,8 +234,8 @@ export default {
     domainSniffing: 'Определение доменов',
     coreSettings: 'Настройки ядра',
     systemProxy: 'Системный прокси',
-    proxyMode: 'Режим прокси',
-    virtualInterface: 'Режим TUN',
+    proxyMode: 'Системный прокси',
+    virtualInterface: 'TUN',
     externalResources: 'Внешние ресурсы',
     viewRuntimeConfig: 'Просмотр текущей конфигурации',
     runtimeConfigTitle: 'Текущая конфигурация',
@@ -284,6 +296,10 @@ export default {
     }
   },
 
+  logs: {
+    autoScroll: 'Автопрокрутка'
+  },
+
   pages: {
     home: {
       disconnected: 'Отключено',
@@ -309,6 +325,7 @@ export default {
     },
     settings: {
       title: 'Настройки',
+      sections: 'Разделы',
       githubRepo: 'GitHub-репозиторий',
       telegramChannel: 'Telegram-канал',
       officialDocs: 'Официальная документация'
@@ -375,14 +392,17 @@ export default {
       emptyFilterTitle: 'Ничего не найдено',
       emptyFilterDescription: 'Измените запрос или сбросьте фильтр, чтобы увидеть всё снова.',
       clearFilter: 'Сбросить фильтр',
+      columnVisibility: 'Видимость столбцов',
       showClosed: 'Показать закрытые'
     },
     logs: {
       title: 'Журнал',
-      clearLogs: 'Очистить логи'
+      clearLogs: 'Очистить логи',
+      empty: 'Логов пока нет. Здесь появятся сообщения ядра, пока оно работает.'
     },
     rules: {
-      title: 'Правила'
+      title: 'Правила',
+      everythingElse: 'Всё остальное'
     },
     dns: {
       title: 'DNS',
@@ -390,7 +410,7 @@ export default {
       domainMappingMode: 'Режим сопоставления доменов',
       fakeIP: 'Fake IP',
       realIP: 'Реальный IP',
-      cancelMapping: 'Отключить сопоставление',
+      cancelMapping: 'Выкл.',
       fakeIPRangeIPv4: 'Диапазон Fake IP (IPv4)',
       fakeIPRangeIPv6: 'Диапазон Fake IP (IPv6)',
       fakeIPFilter: 'Фильтр Fake IP',
@@ -442,7 +462,7 @@ export default {
     },
     sysproxy: {
       title: 'Системный прокси',
-      proxyModeTitle: 'Настройки режима прокси',
+      proxyModeTitle: 'Системный прокси',
       systemProxyToggle: 'Системный прокси',
       proxyHost: 'Хост прокси',
       proxyHostPlaceholder: 'По умолчанию: 127.0.0.1. Не меняйте без необходимости',
@@ -503,7 +523,7 @@ export default {
         'После подтверждения приложение завершится. Затем один раз запустите программу от имени администратора вручную',
       confirmCancelTaskSchedule: 'Отключить запуск через планировщик задач?',
       confirmCancelTaskScheduleDesc:
-        'После отключения некоторые функции (например, режим TUN) могут работать некорректно. Продолжить?',
+        'После отключения некоторые функции (например, TUN) могут работать некорректно. Продолжить?',
       noRestartCancel: 'Отменить без перезапуска',
       confirmRevoke: 'Подтвердить отмену',
       cancelAndRestart: 'Отменить и перезапустить',
@@ -568,7 +588,7 @@ export default {
     updateNow: 'Обновить сейчас',
     adminRequired: 'Требуются права администратора',
     adminRequiredDesc:
-      'Для режима TUN приложение нужно один раз запустить от имени администратора. Без этих прав приложение продолжит работать через системный прокси, и запрос больше не появится — выдать права можно позже в настройках ядра.',
+      'Для работы TUN приложение нужно один раз запустить от имени администратора. Без этих прав приложение продолжит работать через системный прокси, и запрос больше не появится — выдать права можно позже в настройках ядра.',
     restartAsAdmin: 'Перезапустить от имени администратора',
     continueWithoutAdmin: 'Продолжить без прав администратора'
   },
@@ -590,12 +610,12 @@ export default {
       showFloatingWindow: 'Показать плавающее окно',
       showFloatingWindowHelp: 'Плавающее окно может вызывать сбои при включённом ускорении GPU',
       rotateFloatingIcon: 'Вращать иконку плавающего окна в зависимости от скорости сети',
-      disableTrayIcon: 'Скрыть иконку в трее',
+      showTrayIcon: 'Показать иконку в трее',
       trayShowNodeInfo: 'Показать информацию об узле в меню трея',
       showDockIcon: 'Показать иконку в Dock',
       alwaysOnTop: 'Поверх всех окон',
       useSystemTitleBar: 'Использовать системную строку заголовка',
-      backgroundColor: 'Цвет фона',
+      backgroundColor: 'Тема',
       theme: 'Тема',
       auto: 'Авто',
       dark: 'Тёмная',
@@ -626,9 +646,9 @@ export default {
       belowNormal: 'Ниже обычного',
       low: 'Низкий',
       mainSwitch: 'Основной переключатель',
-      mainSwitchTun: 'Режим TUN',
-      mainSwitchSysproxy: 'Режим прокси',
-      mainSwitchProxyMode: 'Режим прокси',
+      mainSwitchTun: 'TUN',
+      mainSwitchSysproxy: 'Системный прокси',
+      mainSwitchProxyMode: 'Системный прокси',
       takeOverDNS: 'Управлять настройками DNS',
       takeOverSniffer: 'Управлять настройками определения доменов',
       stopCoreOnDisconnect: 'Останавливать ядро при потере сети',
@@ -645,8 +665,8 @@ export default {
       title: 'Настройки горячих клавиш',
       toggleWindow: 'Переключить окно',
       toggleFloatingWindow: 'Переключить плавающее окно',
-      toggleSysProxy: 'Переключить режим прокси',
-      toggleTun: 'Переключить режим TUN',
+      toggleSysProxy: 'Переключить системный прокси',
+      toggleTun: 'Переключить TUN',
       switchRuleMode: 'Переключить на режим правил',
       switchGlobalMode: 'Переключить на глобальный режим',
       switchDirectMode: 'Переключить на прямой режим',
@@ -655,6 +675,8 @@ export default {
       registerFailed: 'Не удалось зарегистрировать горячую клавишу',
       registerFailedWithError: 'Не удалось зарегистрировать горячую клавишу: ',
       clickToInput: 'Записать сочетание',
+      notSet: 'Не задано',
+      pressKeys: 'Нажмите сочетание',
       confirm: 'Подтвердить'
     },
     actions: {
@@ -686,7 +708,7 @@ export default {
       title: 'Настройка боковой панели',
       siderSettings: 'Настройки боковой панели',
       sysproxyCardStatus: 'Системный прокси',
-      tunCardStatus: 'Режим TUN',
+      tunCardStatus: 'TUN',
       profileCardStatus: 'Профили',
       proxyCardStatus: 'Группы прокси',
       ruleCardStatus: 'Правила',
@@ -858,6 +880,7 @@ export default {
       searchPlaceholder: 'Поиск правил...',
       noRules: 'Нет правил',
       noMatchingRules: 'Нет совпадающих правил',
+      noResults: 'Ничего не найдено',
       saveError: 'Ошибка сохранения правил',
       loadError: 'Не удалось загрузить правила',
       loadErrorHint:
@@ -916,14 +939,10 @@ export default {
     autoUpdate: 'Автообновление',
     updateIntervalMinutes: 'Интервал обновления (минуты)',
     updateIntervalLockedHelp: 'Интервал обновления задаётся удалённо',
-    updatedAt: 'Обновлено',
     updateSubscription: 'Обновить подписку',
-    trafficRemaining: 'Трафика осталось:',
-    daysRemaining: 'Дней осталось:',
     hourShort: 'ч',
     dayShort: 'д',
-    minuteShort: 'м',
-    localProfileLabel: 'Локальный профиль'
+    minuteShort: 'м'
   },
 
   connection: {
@@ -1120,12 +1139,12 @@ export default {
       'Эта карточка показывает статус системного прокси. Нажмите, чтобы перейти в настройки.',
     sysProxySettings: 'Настройки системного прокси',
     sysProxySettingsDesc: 'Настройте поведение системного прокси.',
-    tun: 'Режим TUN',
+    tun: 'TUN',
     tunDesc:
-      'Режим TUN обрабатывает весь сетевой трафик, включая UDP. Нажмите на карточку для настройки.',
+      'TUN обрабатывает весь сетевой трафик, включая UDP. Нажмите на карточку для настройки.',
     tunSettings: 'Настройки TUN',
     tunSettingsDesc:
-      'Режим TUN требует авторизации. Если она ещё не настроена, сделайте это в разделе «Настройки ядра».',
+      'TUN требует авторизации. Если она ещё не настроена, сделайте это в разделе «Настройки ядра».',
     dnsDesc: 'Настройки DNS помогут эффективнее разрешать доменные имена и защитят от подмены DNS.',
     tutorialEnd: 'Готово!',
     tutorialEndDesc:

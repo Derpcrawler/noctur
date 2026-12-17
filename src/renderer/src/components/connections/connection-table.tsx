@@ -35,6 +35,7 @@ interface ColumnConfig {
   sortValue?: (connection: ControllerConnectionDetail) => string | number
 }
 
+// Noctur: download before upload, as on Home and in the sidebar.
 const DEFAULT_COLUMNS: Omit<ColumnConfig, 'label'>[] = [
   {
     key: 'status',
@@ -145,14 +146,6 @@ const DEFAULT_COLUMNS: Omit<ColumnConfig, 'label'>[] = [
     getValue: (conn) => conn.metadata.inboundPort || '-'
   },
   {
-    key: 'uploadSpeed',
-    width: 110,
-    minWidth: 90,
-    visible: true,
-    getValue: (conn) => `${calcTraffic(conn.uploadSpeed || 0)}/s`,
-    sortValue: (conn) => conn.uploadSpeed || 0
-  },
-  {
     key: 'downloadSpeed',
     width: 110,
     minWidth: 90,
@@ -161,12 +154,12 @@ const DEFAULT_COLUMNS: Omit<ColumnConfig, 'label'>[] = [
     sortValue: (conn) => conn.downloadSpeed || 0
   },
   {
-    key: 'upload',
-    width: 100,
-    minWidth: 80,
+    key: 'uploadSpeed',
+    width: 110,
+    minWidth: 90,
     visible: true,
-    getValue: (conn) => calcTraffic(conn.upload),
-    sortValue: (conn) => conn.upload
+    getValue: (conn) => `${calcTraffic(conn.uploadSpeed || 0)}/s`,
+    sortValue: (conn) => conn.uploadSpeed || 0
   },
   {
     key: 'download',
@@ -175,6 +168,14 @@ const DEFAULT_COLUMNS: Omit<ColumnConfig, 'label'>[] = [
     visible: true,
     getValue: (conn) => calcTraffic(conn.download),
     sortValue: (conn) => conn.download
+  },
+  {
+    key: 'upload',
+    width: 100,
+    minWidth: 80,
+    visible: true,
+    getValue: (conn) => calcTraffic(conn.upload),
+    sortValue: (conn) => conn.upload
   },
   {
     key: 'dscp',
@@ -256,10 +257,10 @@ const ConnectionTable: React.FC<Props> = ({
         destinationPort: t('connections.detail.destinationPort'),
         inboundIP: t('connections.detail.inboundIP'),
         inboundPort: t('connections.detail.inboundPort'),
-        uploadSpeed: t('connections.uploadSpeed'),
         downloadSpeed: t('connections.downloadSpeed'),
-        upload: t('connections.uploadAmount'),
+        uploadSpeed: t('connections.uploadSpeed'),
         download: t('connections.downloadAmount'),
+        upload: t('connections.uploadAmount'),
         dscp: t('connections.detail.dscp'),
         remoteDestination: t('connections.detail.remoteDestination'),
         dnsMode: t('connections.detail.dnsMode')

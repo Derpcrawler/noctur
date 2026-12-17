@@ -281,8 +281,10 @@ const ShortcutInput: React.FC<{
             ))}
           </KbdGroup>
         ) : (
-          <span className="text-muted-foreground text-xs">
-            {t('settings.shortcuts.clickToInput')}
+          // Noctur: "Not set" until the button is focused, then what to do; in the second grey (the
+          // muted one read as a disabled button, 3.4:1 in dark).
+          <span className="noctur-shortcut-empty text-xs">
+            {isFocused ? t('settings.shortcuts.pressKeys') : t('settings.shortcuts.notSet')}
           </span>
         )}
       </Button>

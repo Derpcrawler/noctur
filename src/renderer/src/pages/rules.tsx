@@ -1,10 +1,10 @@
-import BasePage from '@renderer/components/base/base-page'
+import SearchField from '@renderer/components/base/search-field'
+import BasePage, { barListComponents, barListNoMatches } from '@renderer/components/base/base-page'
 import RuleItem from '@renderer/components/rules/rule-item'
 import EditRulesModal from '@renderer/components/profiles/edit-rules-modal'
 import { Virtuoso } from 'react-virtuoso'
 import { useMemo, useState } from 'react'
 import { Separator } from '@renderer/components/ui/separator'
-import { Input } from '@renderer/components/ui/input'
 import { Button } from '@renderer/components/ui/button'
 import { useRules } from '@renderer/hooks/use-rules'
 import { useProfileConfig } from '@renderer/hooks/use-profile-config'
@@ -36,6 +36,15 @@ const Rules: React.FC = () => {
   return (
     <BasePage
       title={t('pages.rules.title')}
+      fill
+      toolbar={
+        <div>
+          <div className="flex px-2 pb-2">
+            <SearchField value={filter} onChange={setFilter} />
+          </div>
+          <Separator className="noctur-list-rule mx-2" />
+        </div>
+      }
       header={
         <>
           {profileConfig?.current && (
@@ -67,19 +76,9 @@ const Rules: React.FC = () => {
           onClose={() => setShowRulesEditor(false)}
         />
       )}
-      <div className="sticky top-0 z-40">
-        <div className="flex px-2 pb-2">
-          <Input
-            className="h-8 text-sm"
-            value={filter}
-            placeholder={t('common.filter')}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </div>
-        <Separator className="mx-2"/>
-      </div>
-      <div className="h-[calc(100vh-115px)] mt-px">
+      <div className="h-screen">
         <Virtuoso
+          components={filter === '' ? barListComponents : barListNoMatches}
           data={filteredRules}
           itemContent={(i, rule) => (
             <RuleItem

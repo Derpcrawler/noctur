@@ -209,6 +209,7 @@ const EditInfoModal: React.FC<Props> = (props) => {
                       <Button
                         data-guide="profile-import-paste-btn"
                         type="button"
+                        aria-label={t('profile.pasteFromClipboard')}
                         variant="ghost"
                         size="icon-sm"
                         className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
@@ -226,10 +227,10 @@ const EditInfoModal: React.FC<Props> = (props) => {
               </div>
             )}
 
-            {/* Advanced settings toggle */}
+            {/* Advanced settings toggle. Noctur: 24 px high, the smallest target of the control scale. */}
             <button
               type="button"
-              className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-6 items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground transition-colors"
               onClick={() => setShowAdvanced(!showAdvanced)}
             >
               <ChevronDown
@@ -306,7 +307,7 @@ const EditInfoModal: React.FC<Props> = (props) => {
                           values.locked && (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button size="icon-sm" variant="ghost">
+                                <Button size="icon-sm" variant="ghost" aria-label={t('profile.updateIntervalLockedHelp')}>
                                   <MessageCircleQuestionMark className="text-lg" />
                                 </Button>
                               </TooltipTrigger>
@@ -392,7 +393,7 @@ const EditInfoModal: React.FC<Props> = (props) => {
                       values.locked && (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <Button size="icon-sm" variant="ghost">
+                            <Button size="icon-sm" variant="ghost" aria-label={t('profile.updateIntervalLockedHelp')}>
                               <MessageCircleQuestionMark className="text-lg" />
                             </Button>
                           </TooltipTrigger>

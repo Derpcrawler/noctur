@@ -31,6 +31,8 @@ import {
   findSystemMihomo,
   deleteElevateTask,
   checkElevateTask,
+  checkCorePermission,
+  serviceStatus,
   relaunchApp,
   restartAsAdmin,
   notDialogQuit,
@@ -42,6 +44,7 @@ import {
   restartService
 } from '@renderer/utils/ipc'
 import React, { useState, useEffect } from 'react'
+import useSWR from 'swr'
 import ControllerSetting from '@renderer/components/mihomo/controller-setting'
 import EnvSetting from '@renderer/components/mihomo/env-setting'
 import AdvancedSetting from '@renderer/components/mihomo/advanced-settings'
@@ -69,8 +72,6 @@ const getSystemCorePaths = async (): Promise<string[]> => {
   return cachePromise
 }
 
-getSystemCorePaths().catch(() => {})
-
 const Mihomo: React.FC = () => {
   const { t } = useTranslation()
   const { appConfig, patchAppConfig } = useAppConfig()
@@ -83,18 +84,49 @@ const Mihomo: React.FC = () => {
   const [showUnGrantConfirm, setShowUnGrantConfirm] = useState(false)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
   const [showServiceModal, setShowServiceModal] = useState(false)
+  // Noctur: the status beside each Manage button, read as their dialogs read it, and again when a dialog closes (no key while it is open).
+  const { data: permission, error: permissionError } = useSWR(
+    showPermissionModal ? null : 'noctur-core-permission',
+    async () =>
+      platform === 'win32' ? await checkElevateTask() : (await checkCorePermission()).mihomo
+  )
+  const { data: service, error: serviceError } = useSWR(
+    showServiceModal ? null : 'noctur-service-status',
+    serviceStatus
+  )
+  const permissionText = permissionError
+    ? ''
+    : permission === undefined
+      ? t('mihomo.permissionModal.checking')
+      : permission === 'partial'
+        ? t('mihomo.permissionModal.incomplete')
+        : permission
+          ? t('mihomo.permissionModal.authorized')
+          : t('mihomo.permissionModal.unauthorized')
+  const serviceText = serviceError
+    ? ''
+    : service === undefined
+      ? t('mihomo.permissionModal.checking')
+      : {
+          running: t('mihomo.serviceModal.running'),
+          stopped: t('mihomo.serviceModal.stopped'),
+          'not-installed': t('mihomo.serviceModal.notInstalled'),
+          unknown: t('mihomo.serviceModal.unknownStatus')
+        }[service]
   const [pendingPermissionMode, setPendingPermissionMode] = useState<string>('')
   const [systemCorePaths, setSystemCorePaths] = useState<string[]>(systemCorePathsCache || [])
   const [loadingPaths, setLoadingPaths] = useState(systemCorePathsCache === null)
 
+  // Noctur: searched only while the system core is chosen, not when the window loads. Routes import
+  // this page, so a search at module load ran on every window open, also each return from
+  // lightweight mode (after Sparkle 23d89d97).
   useEffect(() => {
-    if (systemCorePathsCache !== null) return
-
+    if (core !== 'system') return
     getSystemCorePaths()
       .then(setSystemCorePaths)
       .catch(() => {})
       .finally(() => setLoadingPaths(false))
-  }, [])
+  }, [core])
 
   const onChangeNeedRestart = async (patch: Partial<MihomoConfig>): Promise<void> => {
     await patchControledMihomoConfig(patch)
@@ -394,14 +426,20 @@ const Mihomo: React.FC = () => {
           title={platform === 'win32' ? t('pages.mihomo.taskStatus') : t('pages.mihomo.authStatus')}
           divider
         >
-          <Button size="sm" onClick={() => setShowPermissionModal(true)}>
-            {t('pages.mihomo.manage')}
-          </Button>
+          <div className="flex items-center gap-3">
+            {permissionText && <span className="noctur-value">{permissionText}</span>}
+            <Button size="sm" onClick={() => setShowPermissionModal(true)}>
+              {t('pages.mihomo.manage')}
+            </Button>
+          </div>
         </SettingItem>
         <SettingItem title={t('pages.mihomo.serviceStatus')} divider>
-          <Button size="sm" onClick={() => setShowServiceModal(true)}>
-            {t('pages.mihomo.manage')}
-          </Button>
+          <div className="flex items-center gap-3">
+            {serviceText && <span className="noctur-value">{serviceText}</span>}
+            <Button size="sm" onClick={() => setShowServiceModal(true)}>
+              {t('pages.mihomo.manage')}
+            </Button>
+          </div>
         </SettingItem>
         <SettingItem title={t('pages.mihomo.logRetentionDays')} divider>
           <Input

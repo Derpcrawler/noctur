@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { toast } from 'sonner'
 import SettingCard from '../base/base-setting-card'
+import LanguageConfig from './language-config'
 import SettingItem from '../base/base-setting-item'
 import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/switch'
@@ -36,7 +37,7 @@ const GeneralConfig: React.FC<GeneralConfigProps> = (props) => {
     checkUpdates,
     autoLightweight = true,
     autoLightweightDelay = 300,
-    autoLightweightMode = 'core',
+    autoLightweightMode = 'core'
   } = appConfig || {}
 
   const [showRestartConfirm, setShowRestartConfirm] = useState(false)
@@ -79,22 +80,24 @@ const GeneralConfig: React.FC<GeneralConfigProps> = (props) => {
         {autoLightweight && (
           <>
             {FORK.keepCore && (
-            <SettingItem title={t('settings.advanced.lightModeBehavior')} divider>
-              <Tabs
-                value={autoLightweightMode}
-                onValueChange={(value) => {
-                  patchAppConfig({ autoLightweightMode: value as 'core' | 'tray' })
-                  if (value === 'core') {
-                    patchAppConfig({ autoLightweightDelay: Math.max(autoLightweightDelay, 5) })
-                  }
-                }}
-              >
-                <TabsList>
-                  <TabsTrigger value="core">{t('settings.advanced.keepCoreOnly')}</TabsTrigger>
-                  <TabsTrigger value="tray">{t('settings.advanced.closeRendererOnly')}</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </SettingItem>
+              <SettingItem title={t('settings.advanced.lightModeBehavior')} divider>
+                <Tabs
+                  value={autoLightweightMode}
+                  onValueChange={(value) => {
+                    patchAppConfig({ autoLightweightMode: value as 'core' | 'tray' })
+                    if (value === 'core') {
+                      patchAppConfig({ autoLightweightDelay: Math.max(autoLightweightDelay, 5) })
+                    }
+                  }}
+                >
+                  <TabsList>
+                    <TabsTrigger value="core">{t('settings.advanced.keepCoreOnly')}</TabsTrigger>
+                    <TabsTrigger value="tray">
+                      {t('settings.advanced.closeRendererOnly')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </SettingItem>
             )}
             <SettingItem title={t('settings.advanced.autoEnterLightModeDelay')} divider>
               <InputGroup className="w-37.5 h-8">
@@ -158,7 +161,11 @@ const GeneralConfig: React.FC<GeneralConfigProps> = (props) => {
             actions={
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="icon-sm" variant="ghost">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t('settings.general.disableGPUHelp')}
+                  >
                     <MessageCircleQuestionMark className="text-lg" />
                   </Button>
                 </TooltipTrigger>
@@ -175,6 +182,7 @@ const GeneralConfig: React.FC<GeneralConfigProps> = (props) => {
             />
           </SettingItem>
         )}
+        <LanguageConfig bare />
       </SettingCard>
     </>
   )

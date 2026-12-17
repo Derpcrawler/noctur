@@ -7,7 +7,7 @@
 #   resources/icon.png                       window icon
 #   resources/icon_on_mac.png, icon_off_mac.png   macOS menu bar template (the moon in orbit filling the image;
 #                                            no sparkle and 40% when off), shown at 18 pt by tray.ts
-#   resources/icon.ico, icon_off.ico         Windows tray: blue moon with the sun, grey moon without it
+#   resources/icon.ico, icon_off.ico         Windows tray: blue moon when connected, grey moon when not
 #   resources/tray.png, tray_off.png         Linux tray, the same drawing
 #   src/renderer/src/assets/moon/*.png       moon textures for Home and the sidebar mark
 # Run with numpy and Pillow: python design/brand/render.py  (needs macOS iconutil for the .icns)
@@ -50,7 +50,7 @@ def tone(shadow, light, gamma):
 
 MOON_DAY = tone('A9B9DC', 'F7F9FF', 0.8)   # light mode, Home
 # Light sidebar mark, Windows and Linux tray.
-# Darker than the first 6F86C2 to E4ECFF, so it reaches about 3:1 on white (owner, 2026-10-11).
+# Dark enough to reach about 3:1 on white.
 MOON_BLUE = tone('5068AE', 'D2DDF8', 0.9)
 
 for name, im, size in [('earthshine', EARTH, 512), ('day', MOON_DAY, 512), ('blue', MOON_BLUE, 256)]:
@@ -98,9 +98,7 @@ def to_image(arr, size):
 
 
 # ---------- macOS menu bar: the moon in orbit, as a black template ----------
-# Owner, 2026-10-11: the ring with a dot
-# was "too simplistic"; this takes Astra Clash's layout (an arc that stops where a sparkle sits) with
-# Noctur's moon in the middle. The arc starts just past the sparkle and runs 250 degrees round,
+# Astra Clash's layout (an arc that stops where a sparkle sits) with Noctur's moon in the middle. The arc starts just past the sparkle and runs 250 degrees round,
 # thinning to 70% so its end stays at least a pixel wide at 18 pt. Disconnected: no sparkle, 40%.
 MB_CX, MB_CY, MB_R, MB_W = 50, 50, 37, 7      # orbit centre, radius and stroke (100-unit canvas)
 MB_MOON = 23
@@ -158,23 +156,20 @@ to_image(template(mb_on, mb_box, 1 / 64), 64).save(out('resources', 'icon_on_mac
 to_image(template(mb_off, mb_box, 1 / 64, 0.4), 64).save(out('resources', 'icon_off_mac.png'))
 
 
-# ---------- Windows and Linux tray: the blue moon, the sun at the top right when connected ----------
+# ---------- Windows and Linux tray: the blue moon when connected, the grey moon when not ----------
+# Just the moon, no sun, filling the icon; disconnected is the blue moon in grey at 70%.
 def tray(size, on):
     n = size * SS
-    tex = MOON_BLUE.resize((round(n * 0.84), round(n * 0.84)), Image.LANCZOS)
-    if not on:  # grey, 70%, no sun
+    tex = MOON_BLUE.resize((round(n * 0.92), round(n * 0.92)), Image.LANCZOS)
+    if not on:  # grey, 70%
         grey = tex.convert('LA').convert('RGBA')
         a = np.asarray(grey, np.float32) / 255
         a[..., 3] *= 0.7
         tex = Image.fromarray((a * 255).astype(np.uint8), 'RGBA')
     canvas = Image.new('RGBA', (n, n))
-    canvas.alpha_composite(tex, (round(n * 0.06), round(n * 0.10)))
+    canvas.alpha_composite(tex, (round(n * 0.04), round(n * 0.04)))
     arr = np.asarray(canvas, np.float32) / 255
-    arr[..., 3] *= disc(n, 48, 52, 42)  # keep the moon round
-    if on:
-        arr = over(arr, radial(n, 78, 22, 22, [(0, 'FFF6E8', 1), (0.35, 'FFE2B8', 0.7), (1, 'FFC08E', 0)]))
-        core = np.dstack([np.ones((n, n, 3), np.float32), disc(n, 78, 22, 7)])
-        arr = over(arr, core)
+    arr[..., 3] *= disc(n, 50, 50, 46)  # keep the moon round
     return to_image(arr, size)
 
 

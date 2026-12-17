@@ -191,17 +191,18 @@ const ConnectionDetailModal: React.FC<Props> = ({ connection, onClose }) => {
         <div className="overflow-y-auto max-h-[55vh] flex flex-col gap-3 -mx-1 px-1">
           {/* Traffic */}
           <Section title={t('connections.sections.traffic')}>
-            <DetailRow label={t('connection.uploadSpeed')}>
-              {calcTraffic(connection.uploadSpeed || 0)}/s
-            </DetailRow>
+            {/* Noctur: download before upload, as on Home and in the sidebar. */}
             <DetailRow label={t('connection.downloadSpeed')}>
               {calcTraffic(connection.downloadSpeed || 0)}/s
             </DetailRow>
-            <DetailRow label={t('connection.uploadAmount')}>
-              {calcTraffic(connection.upload)}
+            <DetailRow label={t('connection.uploadSpeed')}>
+              {calcTraffic(connection.uploadSpeed || 0)}/s
             </DetailRow>
             <DetailRow label={t('connection.downloadAmount')}>
               {calcTraffic(connection.download)}
+            </DetailRow>
+            <DetailRow label={t('connection.uploadAmount')}>
+              {calcTraffic(connection.upload)}
             </DetailRow>
           </Section>
 

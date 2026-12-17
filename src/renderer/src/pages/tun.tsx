@@ -130,119 +130,127 @@ const Tun: React.FC = () => {
               </Button>
             </SettingItem>
           )}
-          {platform === 'darwin' && (
-            <SettingItem title={t('pages.tun.autoSetSystemDNS')} divider>
-              <Switch
-                checked={autoSetDNSMode !== 'none'}
-                onCheckedChange={async (value) => {
-                  try {
-                    await patchAppConfig({ autoSetDNSMode: value ? 'exec' : 'none' })
-                  } catch (e) {
-                    toast.error(`${e}`)
-                    return
-                  }
-                  // Applies now when the core runs; otherwise at its next start.
-                  await mihomoHotReloadConfig().catch(() => {})
-                }}
-              />
-            </SettingItem>
-          )}
-          <SettingItem title={t('pages.tun.tunModeStack')} divider>
-            <Tabs
-              value={values.stack}
-              onValueChange={(value) => setValues({ ...values, stack: value as TunStack })}
-            >
-              <TabsList>
-                <TabsTrigger value="gvisor">gVisor</TabsTrigger>
-                <TabsTrigger value="mixed">Mixed</TabsTrigger>
-                <TabsTrigger value="system">System</TabsTrigger>
-                <TabsTrigger value="mips">MIPS</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </SettingItem>
-          {platform !== 'darwin' && (
-            <>
-              <SettingItem title={t('pages.tun.tunCardName')} divider>
-                <Input
-                  className="w-[100px]"
-                  value={values.device || ''}
-                  onChange={(event) => {
-                    setValues({ ...values, device: event.target.value })
-                  }}
-                />
-              </SettingItem>
-              <SettingItem title={t('pages.tun.strictRoute')} divider>
+          {/* Noctur: with Take Over TUN Settings off, the profile's TUN settings apply and these do
+              nothing, so they are dimmed and not editable (they looked fully active). */}
+          <div
+            className="noctur-rows-off"
+            data-off={!controlTun || undefined}
+            inert={!controlTun || undefined}
+          >
+            {platform === 'darwin' && (
+              <SettingItem title={t('pages.tun.autoSetSystemDNS')} divider>
                 <Switch
-                  checked={values.strictRoute}
-                  onCheckedChange={(value) => {
-                    setValues({ ...values, strictRoute: value })
+                  checked={autoSetDNSMode !== 'none'}
+                  onCheckedChange={async (value) => {
+                    try {
+                      await patchAppConfig({ autoSetDNSMode: value ? 'exec' : 'none' })
+                    } catch (e) {
+                      toast.error(`${e}`)
+                      return
+                    }
+                    // Applies now when the core runs; otherwise at its next start.
+                    await mihomoHotReloadConfig().catch(() => {})
                   }}
                 />
               </SettingItem>
-            </>
-          )}
-          <SettingItem title={t('pages.tun.autoSetRouteRules')} divider>
-            <Switch
-              checked={values.autoRoute}
-              onCheckedChange={(value) => {
-                setValues({ ...values, autoRoute: value })
-              }}
-            />
-          </SettingItem>
-          {platform === 'linux' && (
-            <SettingItem title={t('pages.tun.autoSetTCPRedirect')} divider>
+            )}
+            <SettingItem title={t('pages.tun.tunModeStack')} divider>
+              <Tabs
+                value={values.stack}
+                onValueChange={(value) => setValues({ ...values, stack: value as TunStack })}
+              >
+                <TabsList>
+                  <TabsTrigger value="gvisor">gVisor</TabsTrigger>
+                  <TabsTrigger value="mixed">Mixed</TabsTrigger>
+                  <TabsTrigger value="system">System</TabsTrigger>
+                  <TabsTrigger value="mips">MIPS</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </SettingItem>
+            {platform !== 'darwin' && (
+              <>
+                <SettingItem title={t('pages.tun.tunCardName')} divider>
+                  <Input
+                    className="w-[100px]"
+                    value={values.device || ''}
+                    onChange={(event) => {
+                      setValues({ ...values, device: event.target.value })
+                    }}
+                  />
+                </SettingItem>
+                <SettingItem title={t('pages.tun.strictRoute')} divider>
+                  <Switch
+                    checked={values.strictRoute}
+                    onCheckedChange={(value) => {
+                      setValues({ ...values, strictRoute: value })
+                    }}
+                  />
+                </SettingItem>
+              </>
+            )}
+            <SettingItem title={t('pages.tun.autoSetRouteRules')} divider>
               <Switch
-                checked={values.autoRedirect}
+                checked={values.autoRoute}
                 onCheckedChange={(value) => {
-                  setValues({ ...values, autoRedirect: value })
+                  setValues({ ...values, autoRoute: value })
                 }}
               />
             </SettingItem>
-          )}
-          <SettingItem title={t('pages.tun.autoSelectTrafficExit')} divider>
-            <Switch
-              checked={values.autoDetectInterface}
-              onCheckedChange={(value) => {
-                setValues({ ...values, autoDetectInterface: value })
-              }}
+            {platform === 'linux' && (
+              <SettingItem title={t('pages.tun.autoSetTCPRedirect')} divider>
+                <Switch
+                  checked={values.autoRedirect}
+                  onCheckedChange={(value) => {
+                    setValues({ ...values, autoRedirect: value })
+                  }}
+                />
+              </SettingItem>
+            )}
+            <SettingItem title={t('pages.tun.autoSelectTrafficExit')} divider>
+              <Switch
+                checked={values.autoDetectInterface}
+                onCheckedChange={(value) => {
+                  setValues({ ...values, autoDetectInterface: value })
+                }}
+              />
+            </SettingItem>
+            <SettingItem title={t('pages.tun.icmpForwarding')} divider>
+              <Switch
+                checked={!values.disableIcmpForwarding}
+                onCheckedChange={(value) => {
+                  setValues({ ...values, disableIcmpForwarding: !value })
+                }}
+              />
+            </SettingItem>
+            <SettingItem title="MTU" divider>
+              <Input
+                type="number"
+                className="w-[100px]"
+                value={values.mtu.toString()}
+                onChange={(event) => {
+                  setValues({ ...values, mtu: parseInt(event.target.value) })
+                }}
+              />
+            </SettingItem>
+            <SettingItem title={t('pages.tun.dnsHijack')} divider>
+              <Input
+                className="w-[50%]"
+                value={values.dnsHijack.join(',')}
+                onChange={(event) => {
+                  const inputValue = event.target.value
+                  const arr = inputValue !== '' ? inputValue.split(',') : []
+                  setValues({ ...values, dnsHijack: arr })
+                }}
+              />
+            </SettingItem>
+            <EditableList
+              title={t('pages.tun.excludeCustomNetworks')}
+              items={values.routeExcludeAddress}
+              placeholder={t('pages.tun.exampleNetwork')}
+              onChange={(list) => setValues({ ...values, routeExcludeAddress: list as string[] })}
+              divider={false}
             />
-          </SettingItem>
-          <SettingItem title={t('pages.tun.icmpForwarding')} divider>
-            <Switch
-              checked={!values.disableIcmpForwarding}
-              onCheckedChange={(value) => {
-                setValues({ ...values, disableIcmpForwarding: !value })
-              }}
-            />
-          </SettingItem>
-          <SettingItem title="MTU" divider>
-            <Input
-              type="number"
-              className="w-[100px]"
-              value={values.mtu.toString()}
-              onChange={(event) => {
-                setValues({ ...values, mtu: parseInt(event.target.value) })
-              }}
-            />
-          </SettingItem>
-          <SettingItem title={t('pages.tun.dnsHijack')} divider>
-            <Input
-              className="w-[50%]"
-              value={values.dnsHijack.join(',')}
-              onChange={(event) => {
-                const inputValue = event.target.value
-                const arr = inputValue !== '' ? inputValue.split(',') : []
-                setValues({ ...values, dnsHijack: arr })
-              }}
-            />
-          </SettingItem>
-          <EditableList
-            title={t('pages.tun.excludeCustomNetworks')}
-            items={values.routeExcludeAddress}
-            placeholder={t('pages.tun.exampleNetwork')}
-            onChange={(list) => setValues({ ...values, routeExcludeAddress: list as string[] })}
-            divider={false}
-          />
+          </div>
         </SettingCard>
       </BasePage>
     </>

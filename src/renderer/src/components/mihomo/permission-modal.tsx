@@ -114,12 +114,13 @@ const PermissionModal: React.FC<Props> = (props) => {
       : t('mihomo.permissionModal.unauthorized')
   }
 
+  // Noctur: status badges are tinted with the skin's status colors, which keep 4.5:1 in both themes.
   const getStatusBadgeClass = (coreName: 'mihomo'): string => {
-    if (hasPermission === null) return 'bg-muted-foreground text-white animate-pulse'
+    if (hasPermission === null) return 'bg-muted-foreground/15 text-foreground animate-pulse'
     if (typeof hasPermission === 'boolean') {
-      return hasPermission ? 'bg-success text-white' : 'bg-warning text-white'
+      return hasPermission ? 'bg-success/15 text-(--noctur-ok)' : 'bg-warning/10 text-(--noctur-warn)'
     }
-    return hasPermission[coreName] === true ? 'bg-success text-white' : 'bg-warning text-white'
+    return hasPermission[coreName] === true ? 'bg-success/15 text-(--noctur-ok)' : 'bg-warning/10 text-(--noctur-warn)'
   }
 
   return (
@@ -150,12 +151,12 @@ const PermissionModal: React.FC<Props> = (props) => {
                       <Badge
                         className={`text-xs ${
                           hasPermission === null
-                            ? 'bg-muted-foreground text-white animate-pulse'
+                            ? 'bg-muted-foreground/15 text-foreground animate-pulse'
                             : typeof hasPermission === 'boolean'
                               ? hasPermission
-                                ? 'bg-success text-white'
-                                : 'bg-warning text-white'
-                              : 'bg-muted-foreground text-white'
+                                ? 'bg-success/15 text-(--noctur-ok)'
+                                : 'bg-warning/10 text-(--noctur-warn)'
+                              : 'bg-muted-foreground/15 text-foreground'
                         }`}
                       >
                         {hasPermission === null
@@ -207,8 +208,8 @@ const PermissionModal: React.FC<Props> = (props) => {
                       {typeof hasPermission !== 'boolean' && hasPermission?.mihomo ? (
                         <Button
                           size="sm"
-                          variant="outline"
-                          className="w-full border-warning text-warning hover:bg-warning/10"
+                          variant="destructive"
+                          className="w-full"
                           onClick={() => handleCoreAction('mihomo', false)}
                           disabled={loading.mihomo}
                         >
@@ -260,8 +261,7 @@ const PermissionModal: React.FC<Props> = (props) => {
               return hasAnyPermission ? (
                 <Button
                   size="sm"
-                  variant="outline"
-                  className="border-warning text-warning hover:bg-warning/10"
+                  variant="destructive"
                   onClick={() => handleAction(onRevoke)}
                   disabled={isLoading}
                 >

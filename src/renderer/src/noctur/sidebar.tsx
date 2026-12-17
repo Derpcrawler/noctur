@@ -133,7 +133,7 @@ const NocturSidebar: React.FC = () => {
       </nav>
       <div className="noctur-side-foot">
         {showMode && (
-          <div className="noctur-mode" role="group" aria-label="Rule or Global">
+          <div className="noctur-mode" role="group" aria-label={t('noctur.ruleOrGlobal')}>
             {(
               [
                 { value: 'rule', icon: Route, label: t('noctur.rule') },
@@ -173,7 +173,11 @@ const NocturSidebar: React.FC = () => {
                 key={m}
                 type="button"
                 aria-pressed={conn.method === m}
-                disabled={!!conn.busy || (m === 'sysproxy' && conn.connected && conn.proxyUnusable)}
+                disabled={
+                  !!conn.busy ||
+                  conn.noProfile ||
+                  (m === 'sysproxy' && conn.connected && conn.proxyUnusable)
+                }
                 onClick={() => conn.changeMethod(m)}
               >
                 {m === 'tun' ? t('noctur.tun') : t('noctur.sysProxyShort')}

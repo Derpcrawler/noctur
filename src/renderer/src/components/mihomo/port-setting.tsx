@@ -102,7 +102,12 @@ const PortSetting: React.FC = () => {
           info.profileValue !== undefined && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="icon-sm" variant="ghost" onClick={() => onPortReset(key)}>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t('mihomo.portSettings.useProfilePort', { port: info.profileValue })}
+                  onClick={() => onPortReset(key)}
+                >
                   <RotateCcw className="text-lg" />
                 </Button>
               </TooltipTrigger>
@@ -155,6 +160,7 @@ const PortSetting: React.FC = () => {
             <Button
               size="icon-sm"
               variant="ghost"
+              aria-label={t('mihomo.interfaceModal.title')}
               onClick={() => {
                 setLanOpen(true)
               }}

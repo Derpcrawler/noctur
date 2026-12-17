@@ -5,7 +5,6 @@ import AdvancedSettings from '@renderer/components/settings/advanced-settings'
 import Actions from '@renderer/components/settings/actions'
 import ShortcutConfig from '@renderer/components/settings/shortcut-config'
 import AppearanceConfig from '@renderer/components/settings/appearance-confis'
-import LanguageConfig from '@renderer/components/settings/language-config'
 import ProxySwitches from '@renderer/components/settings/proxy-switches'
 import { useTranslation } from 'react-i18next'
 import { Github } from 'lucide-react'
@@ -26,7 +25,9 @@ const Settings: React.FC = () => {
   const [showHiddenSettings, setShowHiddenSettings] = useState(false)
   const [current, setCurrent] = useState('connection')
   const navRef = useRef<HTMLElement>(null)
-  // After a click, keep the clicked section highlighted while the page scrolls to it.
+  // After a click, keep the clicked section highlighted while the page scrolls to it: until the
+  // scroll ends (scrollend), at most a few seconds in case no scroll follows. A fixed delay could end
+  // before a long smooth scroll does, and the index would jump to a section passing by and back.
   const clickedUntil = useRef(0)
 
   // Highlight the section whose heading has passed the top of the page; the last one at the bottom.
@@ -35,7 +36,9 @@ const Settings: React.FC = () => {
     if (!scroller) return
     const update = (): void => {
       if (Date.now() < clickedUntil.current) return
-      const top = scroller.getBoundingClientRect().top
+      // Headings pass under the top bar, so count from its lower edge (base-page.tsx).
+      const top =
+        scroller.getBoundingClientRect().top + (parseFloat(getComputedStyle(scroller).paddingTop) || 0)
       let active = SECTIONS[0].id
       for (const sec of SECTIONS) {
         const el = document.getElementById(`set-${sec.id}`)
@@ -46,9 +49,17 @@ const Settings: React.FC = () => {
       }
       setCurrent(active)
     }
+    const settled = (): void => {
+      clickedUntil.current = 0
+      update()
+    }
     scroller.addEventListener('scroll', update, { passive: true })
+    scroller.addEventListener('scrollend', settled)
     update()
-    return (): void => scroller.removeEventListener('scroll', update)
+    return (): void => {
+      scroller.removeEventListener('scroll', update)
+      scroller.removeEventListener('scrollend', settled)
+    }
   }, [])
 
   return (
@@ -71,7 +82,7 @@ const Settings: React.FC = () => {
       }
     >
       <div className="noctur-settings">
-        <nav ref={navRef} className="noctur-subnav" aria-label="Sections">
+        <nav ref={navRef} className="noctur-subnav" aria-label={t('pages.settings.sections')}>
           {SECTIONS.map((sec) => (
             <button
               key={sec.id}
@@ -79,10 +90,12 @@ const Settings: React.FC = () => {
               aria-current={current === sec.id}
               onClick={() => {
                 setCurrent(sec.id)
-                clickedUntil.current = Date.now() + 800
-                document
-                  .getElementById(`set-${sec.id}`)
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                clickedUntil.current = Date.now() + 3000
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById(`set-${sec.id}`)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                )
               }}
             >
               {t(sec.label)}
@@ -97,7 +110,6 @@ const Settings: React.FC = () => {
           <div id="set-general">
             <h3 className="noctur-sec-title">{t('noctur.settings.general')}</h3>
             <GeneralConfig showHiddenSettings={showHiddenSettings} />
-            <LanguageConfig />
           </div>
           <div id="set-appearance">
             <AppearanceConfig showHiddenSettings={showHiddenSettings} />

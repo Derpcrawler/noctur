@@ -25,13 +25,11 @@ const getSavedLanguage = (): string => {
     return saved
   }
 
-  // Try to detect system language
-  const systemLang = navigator.language || 'zh-CN'
+  // Noctur: else the system language when the app has it, else English
+  const systemLang = navigator.language || ''
   if (systemLang.startsWith('zh')) return 'zh-CN'
   if (systemLang.startsWith('ru')) return 'ru-RU'
-  if (systemLang.startsWith('en')) return 'en-US'
-
-  return 'ru-RU' // Default to Chinese
+  return 'en-US'
 }
 
 const savedLanguage = getSavedLanguage()

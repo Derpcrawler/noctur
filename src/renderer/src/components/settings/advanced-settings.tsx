@@ -177,7 +177,12 @@ const AdvancedSettings: React.FC<AdvancedSettingsProps> = (props) => {
       <SettingItem
         title={t('settings.advanced.takeOverDNS')}
         actions={
-          <Button size="icon-sm" variant="ghost" onClick={() => navigate('/dns')}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('pages.dns.title')}
+            onClick={() => navigate('/dns')}
+          >
             <Settings className="text-lg" />
           </Button>
         }
@@ -199,7 +204,12 @@ const AdvancedSettings: React.FC<AdvancedSettingsProps> = (props) => {
       <SettingItem
         title={t('settings.advanced.takeOverSniffer')}
         actions={
-          <Button size="icon-sm" variant="ghost" onClick={() => navigate('/sniffer')}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('pages.sniffer.title')}
+            onClick={() => navigate('/sniffer')}
+          >
             <Settings className="text-lg" />
           </Button>
         }
@@ -223,7 +233,7 @@ const AdvancedSettings: React.FC<AdvancedSettingsProps> = (props) => {
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost">
+              <Button size="icon-sm" variant="ghost" aria-label={t('profile.separateWorkDirHelp')}>
                 <MessageCircleQuestionMark className="text-lg" />
               </Button>
             </TooltipTrigger>
@@ -244,7 +254,7 @@ const AdvancedSettings: React.FC<AdvancedSettingsProps> = (props) => {
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost">
+              <Button size="icon-sm" variant="ghost" aria-label={t('settings.advanced.useHotReloadProfileHelp')}>
                 <MessageCircleQuestionMark className="text-lg" />
               </Button>
             </TooltipTrigger>
@@ -265,7 +275,7 @@ const AdvancedSettings: React.FC<AdvancedSettingsProps> = (props) => {
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost">
+              <Button size="icon-sm" variant="ghost" aria-label={t('settings.advanced.stopCoreOnDisconnectHelp')}>
                 <MessageCircleQuestionMark className="text-lg" />
               </Button>
             </TooltipTrigger>

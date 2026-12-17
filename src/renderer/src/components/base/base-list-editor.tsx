@@ -5,7 +5,7 @@ import { Separator } from '@renderer/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import type { ValidationResult } from '@renderer/utils/validate'
 import { useTranslation } from 'react-i18next'
-import { Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 
 interface EditableListProps {
   title?: string
@@ -115,10 +115,11 @@ const EditableList: React.FC<EditableListProps> = ({
     onChange(processedItems.map((item) => item.part1))
   }
 
+  // Noctur: laid out like the setting rows around it (fork-theme.css, .noctur-list-edit).
   return (
     <>
-      <div className={`flex flex-col space-y-2 ${!title ? 'mt-2' : ''}`}>
-        {title && <h4 className="text-base font-medium">{title}</h4>}
+      <div className="noctur-list-edit flex flex-col space-y-2">
+        {title && <h4 className="noctur-list-edit-title">{title}</h4>}
         {displayed.map((entry, idx) => {
           const disabled = disableFirst && idx === 0
           const isExtra = idx === processedItems.length
@@ -221,20 +222,36 @@ const EditableList: React.FC<EditableListProps> = ({
                 </Tooltip>
               )}
               {idx < processedItems.length && !disabled && (
+                // Noctur: an icon button of the control scale (fork-theme.css).
                 <Button
-                  size="sm"
+                  size="icon-sm"
                   variant="ghost"
-                  className="text-amber-500 hover:text-amber-600"
+                  className="noctur-delete"
+                  aria-label={t('common.delete')}
                   onClick={() => handleUpdate(idx, '', '')}
                 >
                   <Trash2 className="text-lg" />
+                </Button>
+              )}
+              {/* Noctur: the empty last row, where a new entry is typed, has an add button in the
+                  delete button's place: every field ends at the same line (the empty one ran past
+                  the others), and adding shows. It puts the cursor in the field. */}
+              {idx === processedItems.length && !disabled && (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="noctur-add"
+                  aria-label={t('common.add')}
+                  onClick={(e) => e.currentTarget.parentElement?.querySelector('input')?.focus()}
+                >
+                  <Plus className="text-lg" />
                 </Button>
               )}
             </div>
           )
         })}
       </div>
-      {divider && <Separator className="mt-2 mb-2" />}
+      {divider && <Separator />}
     </>
   )
 }

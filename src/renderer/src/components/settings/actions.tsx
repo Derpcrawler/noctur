@@ -20,7 +20,7 @@ import { startTour } from '@renderer/utils/driver'
 import { useNavigate } from 'react-router-dom'
 import ConfirmModal from '../base/base-confirm'
 import { useTranslation } from 'react-i18next'
-import { MessageCircleQuestionMark, Settings } from 'lucide-react'
+import { MessageCircleQuestionMark } from 'lucide-react'
 
 const EASTER_EGG_TAP_COUNT = 7
 
@@ -55,12 +55,13 @@ const Actions: React.FC<ActionsProps> = (props) => {
           description={
             <>
               {t('settings.actions.resetWarning')}
-              <span className="text-red-500">{t('settings.actions.cannotUndo')}</span>
+              <span className="text-(--noctur-bad)">{t('settings.actions.cannotUndo')}</span>
             </>
           }
           confirmText={t('settings.actions.confirmDelete')}
           cancelText={t('common.cancel')}
           onConfirm={resetAppConfig}
+          danger
         />
       )}
       <SettingCard>
@@ -105,7 +106,7 @@ const Actions: React.FC<ActionsProps> = (props) => {
           actions={
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button size="icon-sm" variant="ghost">
+                <Button size="icon-sm" variant="ghost" aria-label={t('settings.actions.resetAppHelp')}>
                   <MessageCircleQuestionMark className="text-lg" />
                 </Button>
               </TooltipTrigger>
@@ -114,7 +115,7 @@ const Actions: React.FC<ActionsProps> = (props) => {
           }
           divider
         >
-          <Button size="sm" onClick={() => setConfirmOpen(true)}>
+          <Button size="sm" className="noctur-danger" onClick={() => setConfirmOpen(true)}>
             {t('settings.actions.resetApp')}
           </Button>
         </SettingItem>
@@ -124,7 +125,7 @@ const Actions: React.FC<ActionsProps> = (props) => {
             actions={
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="icon-sm" variant="ghost">
+                  <Button size="icon-sm" variant="ghost" aria-label={t('settings.actions.clearCacheHelp')}>
                     <MessageCircleQuestionMark className="text-lg" />
                   </Button>
                 </TooltipTrigger>
@@ -144,7 +145,7 @@ const Actions: React.FC<ActionsProps> = (props) => {
             actions={
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="icon-sm" variant="ghost">
+                  <Button size="icon-sm" variant="ghost" aria-label={t('settings.actions.createHeapSnapshotHelp')}>
                     <MessageCircleQuestionMark className="text-lg" />
                   </Button>
                 </TooltipTrigger>
@@ -164,7 +165,7 @@ const Actions: React.FC<ActionsProps> = (props) => {
             actions={
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button size="icon-sm" variant="ghost">
+                  <Button size="icon-sm" variant="ghost" aria-label={t('settings.actions.quitKeepCoreHelp')}>
                     <MessageCircleQuestionMark className="text-lg" />
                   </Button>
                 </TooltipTrigger>
@@ -179,24 +180,18 @@ const Actions: React.FC<ActionsProps> = (props) => {
           </SettingItem>
         )}
         <SettingItem title={t('settings.actions.quitApp')} divider>
-          <Button size="sm" onClick={quitApp}>
+          <Button size="sm" className="noctur-danger" onClick={quitApp}>
             {t('settings.actions.quitApp')}
           </Button>
         </SettingItem>
-        <SettingItem
-          title={t('settings.actions.mihomoVersion')}
-          actions={
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button size="icon-sm" variant="ghost" onClick={() => navigate('/mihomo')}>
-                  <Settings className="text-lg" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t('settings.actions.mihomoSettings')}</TooltipContent>
-            </Tooltip>
-          }
-          divider
-        >
+        {/* Noctur: the core's settings as a row of their own, not a small gear beside Mihomo Version,
+            which would read like the help marks beside other titles. */}
+        <SettingItem title={t('settings.actions.mihomoSettings')} divider>
+          <Button size="sm" onClick={() => navigate('/mihomo')}>
+            {t('common.open')}
+          </Button>
+        </SettingItem>
+        <SettingItem title={t('settings.actions.mihomoVersion')} divider>
           <div className="noctur-value">{coreVersion?.version ? coreVersion.version : '...'}</div>
         </SettingItem>
         <SettingItem title={t('settings.actions.appVersion')}>

@@ -4,7 +4,13 @@ export default {
       credits:
         'Noctur 是 coolcoala 的 Koala Clash 的修改版本，Koala Clash 基于 xishang0128 的 Sparkle 和 pompurin404 的 Mihomo Party。依据 GPL-3.0 许可证发布。'
     },
-    profile: { every: '每 {{interval}}' },
+    profile: {
+      every: '每 {{interval}}',
+      inUse: '使用中',
+      left: '剩余',
+      localFile: '本地文件',
+      edited: '编辑于 {{time}}'
+    },
     core: {
       upToDate: '{{version}}，与内置相同',
       title: '内核',
@@ -43,8 +49,9 @@ export default {
     },
     appearance: {
       skin: '外观',
-      dots: '点阵着色器',
       flat: '纯色',
+      liquidGlass: '液态玻璃',
+      liquidGlassHelp: '玻璃会折射流动的背景。在较慢的电脑上可以关闭，改用更轻的磨砂效果。选择“纯色”时始终使用磨砂效果。',
       navIcons: '侧边栏图标',
       fps: '背景帧率',
       fpsUnit: '帧/秒',
@@ -58,7 +65,7 @@ export default {
       tiles: '卡片',
       addresses: '主页显示 IP 地址',
       addressesHelp:
-        '你的 IP 直接（不经过代理）向 ipwho.is、api4.ipify.org 和 api6.ipify.org 查询。代理 IP 通过主代理组向 api-ipv4.ip.sb 和 api-ipv6.ip.sb 查询。这些服务能看到每个请求的来源地址。结果保留 10 分钟。'
+        '你的 IP 直接（不经过代理）向 ipwho.is、api4.ipify.org 和 api6.ipify.org 查询，ipwho.is 无响应时改向 ipinfo.io 查询。代理 IP 通过主代理组向 api-ipv4.ip.sb 和 api-ipv6.ip.sb 查询。这些服务能看到每个请求的来源地址。结果保留 10 分钟。'
     },
     settings: {
       connection: '连接',
@@ -93,6 +100,8 @@ export default {
       all: '全部',
       noConnections: '暂无连接',
       showServers: '显示服务器',
+      picksItself: '此组会自行选择服务器。',
+      direct: '直连',
       timeout: '超时',
       yourIp: '你的 IP',
       proxyIp: '代理 IP',
@@ -108,12 +117,13 @@ export default {
       whileConnected: '连接后显示',
       inGlobal: '全局模式下不可用',
       askTitle: '显示你的 IP 地址？',
-      askText: 'Noctur 会向 ipwho.is 和 ip.sb 查询网站看到的地址：不经代理时和经过代理时。',
+      askText: 'Noctur 会向 ipwho.is、ipify.org、ipinfo.io 和 ip.sb 查询网站看到的地址：不经代理时和经过代理时。',
       askYes: '显示地址',
       askNo: '暂不'
     },
     rule: '规则',
     global: '全局',
+    ruleOrGlobal: '规则或全局',
     connected: '已连接',
     connecting: '连接中',
     disconnected: '未连接',
@@ -135,6 +145,7 @@ export default {
     update: '更新',
     search: '搜索',
     filter: '筛选过滤',
+    noMatches: '无匹配项',
     refresh: '刷新',
     upload: '上传',
     download: '下载',
@@ -267,12 +278,12 @@ export default {
     sysProxySettings: '系统代理设置',
     sysProxySettingsDesc:
       '在此您可以进行系统代理相关设置，选择代理模式，如果某些 Windows 应用不遵循系统代理，还可以使用"UWP 工具"解除本地回环限制，对于"手动代理模式"和"PAC 代理模式"的区别，请自行百度',
-    tun: '虚拟网卡',
+    tun: 'TUN',
     tunDesc:
-      '虚拟网卡，即同类软件中常见的"Tun 模式"，对于某些不遵循系统代理的应用，您可以打开虚拟网卡以让内核接管所有流量',
-    tunSettings: '虚拟网卡设置',
+      '对于某些不遵循系统代理的应用，您可以打开 TUN 以让内核接管所有流量',
+    tunSettings: 'TUN 设置',
     tunSettingsDesc:
-      '这里可以更改虚拟网卡相关设置，Noctur 理论上已经完全解决权限问题，如果您的虚拟网卡仍然不可用，可以尝试重设防火墙（Windows）或手动授权内核（MacOS/Linux）后重启内核',
+      '这里可以更改 TUN 相关设置，Noctur 理论上已经完全解决权限问题，如果您的 TUN 仍然不可用，可以尝试重设防火墙（Windows）或手动授权内核（MacOS/Linux）后重启内核',
     dnsDesc:
       '软件默认接管了内核的 DNS 设置，如果您需要使用订阅配置中的 DNS 设置，可以到应用设置中关闭"接管 DNS 设置"，域名嗅探同理',
     tutorialEnd: '教程结束',
@@ -289,8 +300,8 @@ export default {
     domainSniffing: '域名嗅探',
     coreSettings: '内核设置',
     systemProxy: '系统代理',
-    proxyMode: '代理模式',
-    virtualInterface: '虚拟网卡',
+    proxyMode: '系统代理',
+    virtualInterface: 'TUN',
     externalResources: '外部资源',
     viewRuntimeConfig: '查看当前运行时配置',
     runtimeConfigTitle: '当前运行时配置',
@@ -351,6 +362,10 @@ export default {
     }
   },
 
+  logs: {
+    autoScroll: '自动滚动'
+  },
+
   pages: {
     home: {
       disconnected: '已断开',
@@ -374,6 +389,7 @@ export default {
     },
     settings: {
       title: '应用设置',
+      sections: '分区',
       githubRepo: 'GitHub 仓库',
       telegramChannel: 'Telegram 频道',
       officialDocs: '官方文档'
@@ -437,14 +453,17 @@ export default {
       emptyFilterTitle: '没有匹配的结果',
       emptyFilterDescription: '换个关键词，或清除筛选条件查看全部内容。',
       clearFilter: '清除筛选',
+      columnVisibility: '显示的列',
       showClosed: '查看已关闭'
     },
     logs: {
       title: '实时日志',
-      clearLogs: '清空日志'
+      clearLogs: '清空日志',
+      empty: '暂无日志。内核运行时，其消息会显示在这里。'
     },
     rules: {
-      title: '分流规则'
+      title: '分流规则',
+      everythingElse: '其余所有流量'
     },
     dns: {
       title: 'DNS 设置',
@@ -452,7 +471,7 @@ export default {
       domainMappingMode: '域名映射模式',
       fakeIP: '虚假 IP',
       realIP: '真实 IP',
-      cancelMapping: '取消映射',
+      cancelMapping: '关闭',
       fakeIPRangeIPv4: '虚假 IP 范围 (IPv4)',
       fakeIPRangeIPv6: '虚假 IP 范围 (IPv6)',
       fakeIPFilter: '虚假 IP 过滤器',
@@ -482,14 +501,14 @@ export default {
       exampleCIDR: '例：192.168.1.1/24'
     },
     tun: {
-      title: '虚拟网卡设置',
+      title: 'TUN',
       takeOverTun: '接管 TUN 设置',
       resetFirewall: '重设防火墙',
       resetFirewallButton: '重设防火墙',
       firewallResetSuccess: '防火墙重设成功',
       autoSetSystemDNS: '自动设置系统 DNS',
-      tunModeStack: 'Tun 模式堆栈',
-      tunCardName: 'Tun 网卡名称',
+      tunModeStack: 'TUN 堆栈',
+      tunCardName: 'TUN 网卡名称',
       strictRoute: '严格路由',
       autoSetRouteRules: '自动设置路由规则',
       autoSetTCPRedirect: '自动设置TCP重定向',
@@ -503,7 +522,7 @@ export default {
     },
     sysproxy: {
       title: '系统代理设置',
-      proxyModeTitle: '代理模式设置',
+      proxyModeTitle: '系统代理',
       systemProxyToggle: '系统代理',
       proxyHost: '代理主机',
       proxyHostPlaceholder: '默认 127.0.0.1 若无特殊需求请勿修改',
@@ -560,7 +579,7 @@ export default {
       confirmUseTaskScheduleDesc: '确认后将退出应用，请手动使用管理员运行一次程序',
       confirmCancelTaskSchedule: '确认取消任务计划？',
       confirmCancelTaskScheduleDesc:
-        '取消任务计划后，虚拟网卡等功能可能无法正常工作。确定要继续吗？',
+        '取消任务计划后，TUN 等功能可能无法正常工作。确定要继续吗？',
       noRestartCancel: '不重启取消',
       confirmRevoke: '确认撤销',
       cancelAndRestart: '取消并重启',
@@ -624,7 +643,7 @@ export default {
     updateNow: '立即更新',
     adminRequired: '需要管理员权限',
     adminRequiredDesc:
-      'TUN 模式需要以管理员身份运行一次以设置任务计划。若没有管理员权限，应用将继续通过系统代理工作，并且不会再次询问——之后可在内核设置中手动授予权限。',
+      'TUN 需要以管理员身份运行一次以设置任务计划。若没有管理员权限，应用将继续通过系统代理工作，并且不会再次询问——之后可在内核设置中手动授予权限。',
     restartAsAdmin: '以管理员身份重启',
     continueWithoutAdmin: '不使用管理员权限继续'
   },
@@ -645,12 +664,12 @@ export default {
       showFloatingWindow: '显示悬浮窗',
       showFloatingWindowHelp: '未禁用GPU加速的情况下，悬浮窗可能会导致应用崩溃',
       rotateFloatingIcon: '根据网速旋转悬浮窗图标',
-      disableTrayIcon: '禁用托盘图标',
+      showTrayIcon: '显示托盘图标',
       trayShowNodeInfo: '托盘菜单显示节点信息',
       showDockIcon: '显示 Dock 图标',
       alwaysOnTop: '窗口置顶',
       useSystemTitleBar: '使用系统标题栏',
-      backgroundColor: '背景色',
+      backgroundColor: '主题',
       theme: '主题',
       auto: '自动',
       dark: '深色',
@@ -680,9 +699,9 @@ export default {
       belowNormal: '低于正常',
       low: '低',
       mainSwitch: '主开关',
-      mainSwitchTun: 'TUN 模式',
-      mainSwitchSysproxy: '代理模式',
-      mainSwitchProxyMode: '代理模式',
+      mainSwitchTun: 'TUN',
+      mainSwitchSysproxy: '系统代理',
+      mainSwitchProxyMode: '系统代理',
       takeOverDNS: '接管 DNS 设置',
       takeOverSniffer: '接管域名嗅探设置',
       stopCoreOnDisconnect: '断网时停止内核',
@@ -699,8 +718,8 @@ export default {
       title: '快捷键设置',
       toggleWindow: '打开/关闭窗口',
       toggleFloatingWindow: '打开/关闭悬浮窗',
-      toggleSysProxy: '打开/关闭代理模式',
-      toggleTun: '打开/关闭虚拟网卡',
+      toggleSysProxy: '打开/关闭系统代理',
+      toggleTun: '打开/关闭 TUN',
       switchRuleMode: '切换规则模式',
       switchGlobalMode: '切换全局模式',
       switchDirectMode: '切换直连模式',
@@ -709,6 +728,8 @@ export default {
       registerFailed: '快捷键注册失败',
       registerFailedWithError: '快捷键注册失败：',
       clickToInput: '录制快捷键',
+      notSet: '未设置',
+      pressKeys: '请按下快捷键',
       confirm: '确认'
     },
     actions: {
@@ -739,7 +760,7 @@ export default {
       title: '侧边栏配置',
       siderSettings: '侧边栏设置',
       sysproxyCardStatus: '系统代理',
-      tunCardStatus: '虚拟网卡',
+      tunCardStatus: 'TUN',
       profileCardStatus: '订阅管理',
       proxyCardStatus: '代理组',
       ruleCardStatus: '规则',
@@ -907,6 +928,7 @@ export default {
       searchPlaceholder: '搜索规则...',
       noRules: '没有规则',
       noMatchingRules: '没有匹配的规则',
+      noResults: '无结果',
       saveError: '保存规则失败',
       loadError: '规则加载失败',
       loadErrorHint: '已禁用保存，以免覆盖已添加的规则。可使用 YAML 编辑器手动修改文件。',
@@ -962,14 +984,10 @@ export default {
     autoUpdate: '自动更新',
     updateIntervalMinutes: '更新间隔（分钟）',
     updateIntervalLockedHelp: '当前更新间隔由远程管理',
-    updatedAt: '已更新',
     updateSubscription: '更新订阅',
-    trafficRemaining: '剩余流量:',
-    daysRemaining: '剩余天数:',
     hourShort: '时',
     dayShort: '天',
-    minuteShort: '分',
-    localProfileLabel: '本地配置'
+    minuteShort: '分'
   },
 
   connection: {

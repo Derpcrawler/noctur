@@ -54,8 +54,8 @@
   --sidebar-ring: var(--p-accent);
 }
 
-/* Background (noctur/background.tsx): one of Paper's shaders, smooth or as dots, on a canvas that
-   Paper puts inside this element, or the plain page color ('flat'). */
+/* Background (noctur/background.tsx): Paper's mesh gradient on a canvas that Paper puts inside this
+   element, or the plain page color ('flat'). */
 .noctur-backdrop {
   position: absolute;
   inset: 0;
@@ -82,7 +82,8 @@
 .noctur-bg-preview {
   position: relative;
   width: 112px;
-  height: 70px;
+  /* Lower tiles, so the three skins sit in one row. */
+  height: 56px;
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 0 0 1px var(--noctur-line);
@@ -106,6 +107,10 @@
   position: absolute;
   inset: 0;
   background: var(--p-bg);
+}
+/* The live preview over the still picture: clear until its first frame. */
+.noctur-bg-preview-art .noctur-bg-preview-art {
+  background: transparent;
 }
 .noctur-bg-name {
   font-size: 12px;
@@ -136,20 +141,95 @@
   --noctur-bad: #f87171;
 }
 
-/* Profile cards: the muted grey (--p-fg3) reached about 4:1 on the cards and 1.5:1 (dark) to
-   2.4:1 (light) on the selected card, whose accent tint is much lighter than the page. Other cards
-   use the second grey (about 7:1 dark, 6.5:1 light); the selected card uses the text color at 90%,
-   which keeps about 4.7:1 on the tint. Labels, the update time and the icons. */
-.noctur-profile .text-muted-foreground {
-  color: var(--noctur-fg2);
-}
-.noctur-profile[aria-selected='true'] .text-muted-foreground {
-  color: color-mix(in srgb, var(--p-fg) 90%, transparent);
-}
+/* Light: delay colors dark enough for small text. The green is the purest one that still reaches
+   4.5:1 on the darkest color of the light background (6.2:1 on a white card): a duller green of
+   the same lightness reads as the grey of the labels next to it. */
 :root:not(.dark) {
-  --noctur-ok: #15803d;
+  --noctur-ok: #087030;
   --noctur-warn: #b45309;
   --noctur-bad: #b91c1c;
+}
+
+/* Buttons that undo or end something (Reset App, Quit): the glass button with its label in the
+   red of errors, so they do not read as the safe actions around them. */
+:root[data-palette] [data-slot='button'].noctur-danger {
+  /* The skin's and the rows' button rules set the label colour later with longer selectors. */
+  color: var(--noctur-bad) !important;
+}
+
+.noctur-shortcut-empty {
+  color: var(--p-fg2);
+}
+
+/* Delete buttons (list editors as in DNS, Clear on Logs): one look, the second grey, red under the
+   pointer (they were amber in the list editors and red on Logs). */
+:root[data-palette] .noctur-delete {
+  color: var(--p-fg2);
+}
+:root[data-palette] .noctur-delete:hover:not(:disabled) {
+  color: var(--noctur-bad);
+}
+:root[data-palette] .noctur-add {
+  color: var(--p-fg2);
+}
+:root[data-palette] .noctur-add:hover {
+  color: var(--p-accent);
+}
+
+.noctur-rows-off[data-off] {
+  opacity: 0.45;
+  transition: opacity 150ms;
+}
+
+
+/* Proxy Groups: search and locate slide in from the right as a group opens, and out as it closes
+   (pages/proxies.tsx); a closed row shows only the delay test. */
+.noctur-group-tools {
+  display: flex;
+  align-items: center;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(16px);
+  transition:
+    max-width 320ms var(--ec-ease, ease),
+    opacity 220ms ease,
+    transform 320ms var(--ec-ease, ease);
+}
+.noctur-group-tools[data-open] {
+  max-width: 280px;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .noctur-group-tools {
+    transition: none;
+  }
+}
+
+/* With the liquid glass (data-liquid-scroll): the scroll area starts below the top bar, not under it,
+   so the macOS scroll bar does not run up through the bar (it cannot be inset there). The room made
+   for the bar goes (--bar-space), the bar stays clear as nothing passes under it, and what leaves at
+   the top fades over 12 px once the page has scrolled. */
+html[data-liquid-scroll='below'] .noctur-content {
+  --bar-space: 0px;
+}
+html[data-liquid-scroll='below'] .noctur-content.under {
+  /* Moved down by position, not a margin: a top margin would pass through to the page and move the
+     whole page, bar and all. */
+  position: relative;
+  top: var(--bar-h, 64px);
+  height: calc(100vh - var(--bar-h, 64px));
+  padding-top: 0;
+  scroll-padding-top: 0;
+}
+html[data-liquid-scroll='below'] .noctur-content.fill .h-screen {
+  height: 100%;
+}
+html[data-liquid-scroll='below'] .noctur-content.under:not(.fill)[data-scrolled],
+html[data-liquid-scroll='below'] .noctur-content.fill [data-virtuoso-scroller][data-scrolled] {
+  -webkit-mask-image: linear-gradient(transparent 0, #000 12px);
+  mask-image: linear-gradient(transparent 0, #000 12px);
 }
 
 /* Sidebar */
@@ -275,9 +355,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 10px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
   border: 1px solid var(--noctur-line-strong);
   background: var(--noctur-glass);
   color: var(--foreground);
@@ -286,11 +366,49 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* The primary button has one look across the app, Connect's (.nh-connect.primary): the text color
+   as the background. Red is kept for actions that destroy something. */
 .noctur-btn.primary {
   border-color: transparent;
-  background: linear-gradient(140deg, var(--noctur-accent), var(--noctur-accent2));
-  color: var(--noctur-on);
+  background: var(--p-fg, var(--foreground));
+  color: var(--p-bg, var(--background));
   font-weight: 600;
+}
+.noctur-btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--p-fg, var(--foreground)) 88%, var(--p-bg, var(--background)));
+}
+/* The shared button's default variant is the primary button and takes the same look (text buttons
+   only: icon buttons with that variant are toggles and row actions). The label is 17:1 in light and
+   16:1 in dark, 12:1 on hover. Buttons inside setting rows keep their own quieter look (the
+   .noctur-rows rule below is more specific). */
+:root[data-palette]
+  :where(:is([data-slot='button'], [data-slot='alert-dialog-action'])[data-variant='default']):not(
+    [data-size^='icon']
+  ) {
+  border-color: transparent;
+  background: var(--p-fg);
+  color: var(--p-bg);
+}
+:root[data-palette]
+  :where(:is([data-slot='button'], [data-slot='alert-dialog-action'])[data-variant='default']):not(
+    [data-size^='icon']
+  ):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--p-fg) 88%, var(--p-bg));
+}
+/* Dialogs use the cards' surface, opaque, with the cards' border, so their text keeps its contrast
+   whatever is behind the window: the second grey is 7.8:1 in light and 6.8:1 in dark on it. */
+:root[data-palette] :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+  border-color: var(--noctur-line);
+  background: var(--p-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Red buttons in dark: white on the theme's light red is 2.9:1; this red keeps 6.5:1. */
+:root.dark[data-palette] [data-slot='button'][data-variant='destructive'] {
+  background: #b91c1c;
+}
+:root.dark[data-palette] [data-slot='button'][data-variant='destructive']:hover:not(:disabled) {
+  background: #a31919;
 }
 
 /* Page header and content */
@@ -330,6 +448,64 @@
 .noctur-content.compact {
   height: calc(100vh - 22px);
 }
+
+/* Top bar on pages with a title (base-page.tsx): the content scrolls the full height under the bar
+   (the title row and, on Connections, Rules and Logs, the filter row), starting below it. Once
+   anything has scrolled under it, the bar turns to frosted glass with a soft lower edge, as in
+   Apple's apps; at rest it is clear, so the page looks as before. --bar-h is the bar's height. */
+.noctur-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.noctur-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -20px;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--p-bg, var(--background)) 45%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+  opacity: 0;
+  transition: opacity 0.2s var(--nh-ease, ease);
+}
+.noctur-bar[data-under]::before {
+  opacity: 1;
+}
+.noctur-ph-tools {
+  padding: 0 14px;
+}
+.noctur-content.under {
+  height: 100vh;
+  padding-top: var(--bar-h, 64px);
+  scroll-padding-top: var(--bar-h, 64px);
+}
+/* A page whose own list scrolls (Proxy Groups, Connections, Rules, Logs): the list starts with a
+   spacer as tall as the bar (BarSpacer); anything else on it starts below the bar. */
+.noctur-content.fill {
+  padding-top: 0;
+  overflow: hidden;
+}
+.noctur-below-bar {
+  height: 100%;
+  padding: var(--bar-space, var(--bar-h, 64px)) 0 8px;
+  box-sizing: border-box;
+}
+/* Windows and Linux draw their own scroll bars (main.css), so the bar starts below the top bar, as
+   the page does at rest, instead of at the window's top edge beside the caption buttons. macOS
+   keeps its native scroll bars, which cannot be inset. */
+html:not([data-platform='darwin']) .noctur-content.under::-webkit-scrollbar-track:vertical,
+html:not([data-platform='darwin']) .noctur-content.fill [data-virtuoso-scroller]::-webkit-scrollbar-track:vertical {
+  margin-top: var(--bar-space, var(--bar-h, 64px));
+}
+/* Proxy Groups pins the current group's header (react-virtuoso's top item list) below the bar. */
+.noctur-content.fill div:has(> [data-testid='virtuoso-top-item-list']) {
+  top: var(--bar-space, var(--bar-h, 64px)) !important;
+}
 /* Home with window buttons drawn by the page (Linux without the system title bar): the 26 px
    buttons sit centered in the strip with about 9 px below them. */
 .noctur-ph-row.compact.with-wc {
@@ -337,6 +513,14 @@
 }
 .noctur-content.compact.with-wc {
   height: calc(100vh - 44px);
+}
+
+/* A filtered list with no matches (base-page.tsx): one muted line under the bar. */
+.noctur-no-matches {
+  margin: 0;
+  padding: 12px 22px;
+  font-size: 13px;
+  color: var(--noctur-fg2);
 }
 
 /* Empty state */
@@ -406,12 +590,12 @@
   text-decoration-style: solid;
 }
 .noctur-update-btn {
-  height: 26px;
+  height: 28px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--p-fg, var(--foreground));
   color: var(--p-bg, var(--background));
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -564,6 +748,15 @@
   color: var(--foreground);
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
+/* Keyboard focus on the sidebar items, Rule or Global, TUN or Proxy and the Settings index. Drawn
+   inside the button: the sidebar clips what reaches past it, and the buttons sit close together. */
+.noctur-nav button:focus-visible,
+.noctur-mode button:focus-visible,
+.noctur-seg button:focus-visible,
+.noctur-subnav button:focus-visible {
+  outline: 2px solid var(--p-strong);
+  outline-offset: -2px;
+}
 .noctur-sec {
   display: grid;
   gap: 8px;
@@ -619,6 +812,20 @@
   display: flex;
   align-items: center;
 }
+/* List editors (base-list-editor.tsx) sit in the cards like the rows around them: the same padding,
+   so the title starts where row titles do and the fields keep off the card's edges, and the title
+   in the row title's size and weight. A rule under the list spans the card like a row's. */
+.noctur-list-edit {
+  padding: 8px 14px;
+}
+.noctur-list-edit-title {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
 
 /* Tabs (segmented controls) in the palette look: selected segment is a raised glass pill. */
 :root[data-palette] [data-slot='tabs-list'][data-variant='default'] {
@@ -633,6 +840,107 @@
   color: var(--foreground);
   opacity: 1;
 }
+/* Unselected segments take the second grey in both themes; hover and the selected segment keep
+   their own colors. Light: on a card over the light background the muted grey is about 3.7:1 on
+   the segment strip, the second grey about 6:1 (6.9:1 on Plain). Dark: the muted grey is about
+   3.8:1 on a card over the Gradient, the second grey (#a1a1a6) about 5.4:1, 5.9:1 on Plain, and
+   with Glass the brighter Glass grey about 9:1. */
+:root[data-palette]
+  [data-slot='tabs-list'][data-variant='default']
+  [data-slot='tabs-trigger']:not([data-state='active']):not(:hover) {
+  color: var(--p-fg2);
+}
+
+/* One scale for control sizes:
+   - regular controls 28 px high with 8 px corners and 13 px text: the shared Button's text sizes,
+     text fields, dropdown triggers, tab bars, .noctur-btn and .noctur-update-btn;
+   - icon buttons 28 by 28 px with 8 px corners;
+   - small controls 24 px high with 6 px corners and 12 px text: the xs sizes, buttons inside a
+     field, and on Home .nh-link and .nh-refresh; tab triggers take 6 px corners and fit the bar;
+   - icons 1.5 px strokes everywhere, 16 px in regular controls and 14 px in small ones;
+   - menus and dropdown lists 10 px corners, their items 6 px.
+   A Button keeps data-variant and data-size when a tooltip or menu trigger wraps it and takes its
+   data-slot, so the pair marks every Button. An Input wrapped that way keeps only its classes, so
+   the fields also match the class the Input component always has. Cards, list rows, switches, the
+   sidebar, Connect, the Settings index and the IP copy buttons keep their own sizes, and so does
+   anything marked noctur-own-size: the servers inside an opened group on Proxy Groups and the
+   round button of the empty Profiles page. */
+:root[data-palette] [data-variant][data-size]:is([data-size='default'], [data-size='sm'], [data-size='lg']):not([data-variant='link']):not(.noctur-own-size, .noctur-own-size *) {
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+:root[data-palette] [data-variant][data-size]:is([data-size='icon'], [data-size='icon-sm'], [data-size='icon-lg']):not(.noctur-own-size, .noctur-own-size *) {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+}
+:root[data-palette] [data-variant][data-size]:is([data-size='xs'], [data-size='icon-xs']):not(.noctur-own-size, .noctur-own-size *),
+:root[data-palette] [data-slot='input-group'] [data-variant][data-size] {
+  height: 24px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+:root[data-palette] [data-variant][data-size='icon-xs']:not(.noctur-own-size, .noctur-own-size *),
+:root[data-palette] [data-slot='input-group'] [data-variant][data-size^='icon'] {
+  width: 24px;
+  padding: 0;
+}
+:root[data-palette] [data-variant][data-size]:not(.noctur-own-size, .noctur-own-size *) svg {
+  width: 16px;
+  height: 16px;
+}
+:root[data-palette] [data-variant][data-size]:is([data-size='xs'], [data-size='icon-xs']):not(.noctur-own-size, .noctur-own-size *) svg,
+:root[data-palette] [data-slot='input-group'] [data-variant][data-size] svg {
+  width: 14px;
+  height: 14px;
+}
+:root[data-palette] :is([data-slot='input'], input[class*='file:text-foreground'], [data-slot='select-trigger'], [data-slot='input-group']) {
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+:root[data-palette] [data-slot='input-group'] [data-slot='input-group-control'] {
+  height: 100%;
+  border-radius: 0;
+}
+:root[data-palette] [data-slot='textarea'] {
+  border-radius: 8px;
+  font-size: 13px;
+}
+:root[data-palette] [data-slot='tabs-list'] {
+  height: 28px;
+  padding: 1px;
+  border-radius: 8px;
+}
+/* The triggers fill the bar inside its 1 px border and padding: 24 px targets with 6 px corners. */
+:root[data-palette] [data-slot='tabs-trigger'] {
+  height: 100%;
+  border-radius: 6px;
+}
+:root[data-palette] :is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='select-content']) {
+  border-radius: 10px;
+}
+:root[data-palette] :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-sub-trigger'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'], [data-slot='select-item']) {
+  border-radius: 6px;
+}
+svg.lucide {
+  stroke-width: 1.5;
+}
+/* A stroke of 1.5 is in the icon's own 24 unit grid: 1 px on a 16 px icon and less on a 14 px one.
+   On a screen with up to 1.5 device pixels per px that is about one device pixel off the pixel
+   grid, and curves break up. There, icons under 24 px draw a 1.5 px line whatever their size
+   (non-scaling-stroke takes the width in px); icons of 24 px and more keep the grid's stroke,
+   which is 1.5 px or more for them. Denser screens keep the grid's stroke at every size. */
+@media (max-resolution: 1.5dppx) {
+  svg.lucide:not([class*='size-6'], [class*='size-7'], [class*='size-8'], [class*='size-9'], [class*='size-10'], [class*='size-12'], [class*='size-14'], [class*='size-16'], [class*='size-20']) {
+    stroke-width: 1.5px;
+  }
+  svg.lucide:not([class*='size-6'], [class*='size-7'], [class*='size-8'], [class*='size-9'], [class*='size-10'], [class*='size-12'], [class*='size-14'], [class*='size-16'], [class*='size-20']) * {
+    vector-effect: non-scaling-stroke;
+  }
+}
 
 /* Switch track when off: visible on light backgrounds too. */
 :root[data-palette] [data-slot='switch'][data-state='unchecked'] {
@@ -640,8 +948,16 @@
   border-color: var(--noctur-line-strong);
 }
 
+/* A note belongs to the row above it: the row's line goes under the note instead (it sat between
+   them, so the note read as part of the next row). */
+.noctur-row:has(+ .noctur-row-note) {
+  border-bottom: 0;
+}
+.noctur-row-note:not(:last-child) {
+  border-bottom: 1px solid var(--noctur-line);
+}
 .noctur-row-note {
-  padding: 10px 14px 12px;
+  padding: 0 14px 12px;
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--muted-foreground);
@@ -671,12 +987,6 @@
 .noctur-value {
   font: 500 12px var(--font-mono);
   color: var(--noctur-fg2);
-}
-:root[data-palette] .noctur-rows [data-slot='button'][data-size='sm'] {
-  height: 28px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 500;
 }
 :root[data-palette] .noctur-rows [data-slot='button'][data-variant='default'] {
   border: 1px solid var(--noctur-line-strong);
@@ -755,20 +1065,13 @@ html[data-platform='win32'] .noctur-side-top {
   --nh-ok: #16a34a;
 }
 
-/* Cards are frosted glass while the background moves, and plain surfaces on a flat one. The dot
-   background gets less blur, so the dots stay dots. Prefixed property first. */
+/* Cards are frosted glass while the background moves, and plain surfaces on a flat one. Prefixed
+   property first. */
 :root[data-palette][data-bg='gradient'] .noctur-card,
 :root[data-palette][data-bg='gradient'] .noctur-content [data-slot='card'] {
   background: color-mix(in srgb, var(--p-surface) 55%, transparent);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-  border-color: color-mix(in srgb, var(--p-fg) 10%, transparent);
-}
-:root[data-palette][data-bg='dots'] .noctur-card,
-:root[data-palette][data-bg='dots'] .noctur-content [data-slot='card'] {
-  background: color-mix(in srgb, var(--p-surface) 62%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   border-color: color-mix(in srgb, var(--p-fg) 10%, transparent);
 }
 /* Dark: the raised color, lighter than the card color, and more of the background through it, so
@@ -778,12 +1081,6 @@ html[data-platform='win32'] .noctur-side-top {
   background: color-mix(in srgb, var(--p-raised) 40%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(1.3);
   backdrop-filter: blur(24px) saturate(1.3);
-}
-:root.dark[data-palette][data-bg='dots'] .noctur-card,
-:root.dark[data-palette][data-bg='dots'] .noctur-content [data-slot='card'] {
-  background: color-mix(in srgb, var(--p-raised) 48%, transparent);
-  -webkit-backdrop-filter: blur(6px) saturate(1.3);
-  backdrop-filter: blur(6px) saturate(1.3);
 }
 :root[data-palette][data-bg='flat'] .noctur-card {
   background: var(--p-surface);
@@ -795,10 +1092,6 @@ html[data-platform='win32'] .noctur-side-top {
 }
 :root[data-palette]:not(.dark):not([data-bg='flat']) .noctur-side {
   background: color-mix(in srgb, var(--p-surface) 66%, transparent);
-}
-:root[data-palette][data-bg='dots'] .noctur-side {
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 :root[data-palette][data-bg='flat'] .noctur-side {
   background: var(--p-surface);
@@ -954,14 +1247,20 @@ html[data-platform='win32'] .noctur-side-top {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  height: 24px;
+  padding: 0 6px;
   border-radius: 6px;
   font-size: 12px;
+  line-height: 16px;
   color: var(--p-fg2);
   cursor: pointer;
   transition:
     background-color 0.15s var(--nh-ease),
     color 0.15s var(--nh-ease);
+}
+.nh-link svg {
+  width: 14px;
+  height: 14px;
 }
 .nh-link:hover:not(:disabled) {
   background: color-mix(in srgb, var(--p-fg) 8%, transparent);
@@ -983,7 +1282,6 @@ html[data-platform='win32'] .noctur-side-top {
 .nh-link:focus-visible,
 .nh-underline:focus-visible,
 .nh-row:focus-visible,
-.nh-node:focus-visible,
 .nh-route:focus-visible,
 .nh-connect:focus-visible {
   outline: 2px solid var(--p-strong);
@@ -1010,7 +1308,6 @@ html[data-platform='win32'] .noctur-side-top {
   min-width: 0;
 }
 .nh-logo {
-  position: relative;
   flex: none;
   width: 40px;
   height: 40px;
@@ -1022,18 +1319,12 @@ html[data-platform='win32'] .noctur-side-top {
   border-radius: 10px;
   object-fit: cover;
 }
-/* The moon's disc is 53.8% of the mark's box; this fills the 40 px slot with the disc. */
-.nh-logo-mark {
-  position: absolute;
-  left: -43%;
-  top: -39%;
-  width: 186%;
-  height: 186%;
-}
 .nh-plan-name {
   display: flex;
   align-items: center;
   gap: 4px;
+  /* The card keeps its height with the 24 px Update link in the 24 px line. */
+  min-height: 28px;
   min-width: 0;
   font-size: 16px;
   line-height: 24px;
@@ -1087,6 +1378,155 @@ html[data-platform='win32'] .noctur-side-top {
 }
 .nh-plan .noctur-expiry {
   padding: 0;
+}
+/* Profiles: one card, one compact row per profile (profiles/profile-item.tsx), every row 57 px:
+   the in-use mark, the logo, the name over one line of details, the traffic left with its bar, the
+   end date over the days left, then Update or Edit and the menu. The traffic and date columns have
+   fixed widths so they line up from row to row. As the card narrows, the date column goes first;
+   below that the interval and Support (also in the menu) and the action labels give way, so the
+   name and the update time keep their room. */
+.np-list {
+  overflow: hidden;
+  container-type: inline-size;
+}
+.np-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background-color 0.15s var(--nh-ease);
+}
+/* The divider is drawn inside the row's top edge, so every row has the same height. */
+.np-row + .np-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--p-line);
+  pointer-events: none;
+}
+.np-row:hover {
+  background: color-mix(in srgb, var(--p-fg) 4%, transparent);
+}
+.np-row:focus-visible {
+  outline: 2px solid var(--p-strong);
+  outline-offset: -2px;
+}
+/* The mark: an outline ring, filled with the accent and an inner ring on the profile in use. */
+.np-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--p-fg3);
+}
+.np-row.on .np-mark {
+  border-color: var(--p-accent);
+  background: var(--p-accent);
+  box-shadow: inset 0 0 0 2px var(--p-surface);
+}
+.np-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--p-fg2);
+}
+.np-logo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.np-logo > svg {
+  width: 22px;
+  height: 22px;
+}
+.np-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.np-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+}
+.np-meta {
+  display: flex;
+  gap: 0 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--p-fg2);
+}
+.np-meta > * {
+  flex: none;
+}
+.np-meta > * + *::before {
+  content: '·';
+  display: inline-block;
+  margin-right: 4px;
+  text-decoration: none;
+}
+.np-traffic {
+  flex: none;
+  width: 190px;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.np-traffic-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+.np-traffic-line b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.np-bar {
+  display: block;
+}
+.np-date {
+  flex: none;
+  width: 120px;
+  display: grid;
+  text-align: right;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.np-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+@container (max-width: 760px) {
+  .np-date {
+    display: none;
+  }
+}
+@container (max-width: 600px) {
+  .np-traffic {
+    width: 150px;
+  }
+  .np-extra,
+  .np-act-label {
+    display: none;
+  }
 }
 
 /* The connection: page information, not a card. */
@@ -1194,6 +1634,17 @@ html[data-platform='win32'] .noctur-side-top {
 }
 :root:not(.dark)[data-palette]:not([data-bg='flat']) .nh-route {
   color: #27272a;
+}
+/* Over a background other than Plain: small secondary text takes the second grey. Light: the muted
+   grey (#737373) is 3.5:1 on the background's darkest color (#d3dcf4), the second grey (#525252)
+   5.7:1, and with Glass 6.6:1 (#48484d). Dark: with the gradient's indigo highlight passing behind
+   it, the muted grey (#85858b) falls to about 3.6:1, the second grey (#a1a1a6) stays above 5:1. */
+:root[data-palette]:not([data-bg='flat']) .nh-hint,
+:root[data-palette]:not([data-bg='flat']) .nh-route-meta,
+:root[data-palette]:not([data-bg='flat']) .noctur-sec-title,
+:root[data-palette]:not([data-bg='flat']) .noctur-subnav button:not([aria-current='true']),
+:root[data-palette]:not([data-bg='flat']) .nh-ip6 {
+  color: var(--p-fg2);
 }
 /* Connect is the off-white button; Disconnect is frosted, so the background does not show through. */
 .nh-connect {
@@ -1314,7 +1765,8 @@ img.nh-ico {
   font-size: 12px;
   color: var(--p-fg2);
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  /* Proportional digits: a delay is read as one number, and digits of equal width set a 1 apart
+     from its neighbours. The values line up by their right edge. */
   white-space: nowrap;
 }
 /* Delay colors (noctur/delay-tone.ts): green below 200 ms, orange to 350 ms, red above; a timeout is a
@@ -1328,47 +1780,22 @@ img.nh-ico {
 .nh-ms.bad {
   color: var(--noctur-bad);
 }
+/* Light: delay values in medium weight. Dark text on a light surface carries little color at the
+   regular weight, and the thicker strokes keep the green, orange and red apart from the grey. */
+:root:not(.dark) .nh-ms:is(.good, .slow, .bad) {
+  font-weight: 500;
+}
+/* The label is the last thing in its row (a tile's head, a list row, a server row), where delays
+   line up by their right edge: the tint reaches 6 px past that edge, so the word ends where "ms"
+   ends in the rows around it. */
 .nh-ms.nh-timeout {
+  margin-right: -6px;
   padding: 0 6px;
   border-radius: 4px;
   font-weight: 500;
   line-height: 18px;
   color: var(--noctur-bad);
   background: color-mix(in srgb, var(--noctur-bad) 16%, transparent);
-}
-.nh-nodes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  /* Under the group's name: 4 + 12 + 24 + 10 px in. */
-  padding: 2px 8px 8px 50px;
-}
-.nh-node {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--p-fg2);
-  text-align: left;
-  cursor: pointer;
-}
-.nh-node span:first-child {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nh-node:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--p-fg) 6%, transparent);
-}
-.nh-node:disabled {
-  cursor: default;
-}
-.nh-node[aria-current='true'] {
-  background: color-mix(in srgb, var(--p-fg) 11%, transparent);
-  color: var(--p-fg);
 }
 /* Rows may shrink below their text, so a long app name ends in … instead of pushing the sizes out
    of the card (a grid item does not shrink below its content by default). */
@@ -1478,6 +1905,19 @@ img.nh-ico {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The city shrinks to "…"; the country and flag after it keep their width. */
+.nh-place {
+  display: flex;
+}
+.nh-place > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nh-place > span + span {
+  flex-shrink: 0;
+  white-space: pre;
+}
 .nh-ip {
   justify-self: start;
   max-width: 100%;
@@ -1501,8 +1941,10 @@ img.nh-ico {
 }
 .nh-refresh {
   margin-left: auto;
-  width: 20px;
-  height: 20px;
+  /* 24 px target in the 20 px head line; the negative margins keep the tile's height. */
+  width: 24px;
+  height: 24px;
+  margin-block: -2px;
   display: grid;
   place-items: center;
   border-radius: 6px;
@@ -1528,9 +1970,10 @@ img.nh-ico {
     transform: rotate(-360deg);
   }
 }
+/* A group tile takes focus through its head button; the ring goes round the whole tile. */
 .nh-copy:focus-visible,
 .nh-refresh:focus-visible,
-.nh-gtile:focus-visible {
+.nh-gtile:has(> .nh-gtile-head:focus-visible) {
   outline: 2px solid var(--p-strong);
   outline-offset: 2px;
 }
@@ -1560,10 +2003,6 @@ img.nh-ico {
   display: flex;
   gap: 8px;
 }
-/* The first group's servers under the connection line. */
-.noctur-card > .nh-nodes {
-  padding: 8px;
-}
 /* Proxy groups as tiles. */
 .nh-gtiles {
   display: grid;
@@ -1584,9 +2023,6 @@ img.nh-ico {
   min-width: 0;
   transition: border-color 0.15s var(--nh-ease);
 }
-.nh-gtile[data-open] {
-  grid-column: 1 / -1;
-}
 .nh-gtile-head {
   display: grid;
   gap: 2px;
@@ -1598,13 +2034,6 @@ img.nh-ico {
 .nh-gtile:hover,
 .nh-gtile[data-open] {
   border-color: color-mix(in srgb, var(--p-fg) 22%, transparent);
-}
-.nh-gtile > .nh-nodes {
-  padding: 0 8px 8px;
-}
-::view-transition-group(*) {
-  animation-duration: 0.24s;
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 .nh-gtile-top {
   display: flex;
@@ -1620,6 +2049,167 @@ img.nh-ico {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A group's menu (noctur/home-groups.tsx GroupMenu): drawn in the document's body above the whole
+   page, opaque, 300 px wide and at most 300 px high with its list scrolling inside; menu corners
+   10 px and items 6 px, as the control scale has them. It is placed before its first frame and
+   fades in from a slightly smaller size. */
+.ngm {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: 300px;
+  padding: 5px;
+  border: 1px solid var(--p-line-strong);
+  border-radius: 10px;
+  background: var(--p-surface);
+  color: var(--p-fg);
+  font-size: 13px;
+  line-height: 20px;
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 0.38),
+    0 2px 6px rgb(0 0 0 / 0.2);
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+:root:not(.dark) .ngm {
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 0.16),
+    0 2px 6px rgb(0 0 0 / 0.08);
+}
+.ngm[data-placed] {
+  visibility: visible;
+  animation: ngm-open 0.12s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes ngm-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.ngm-search {
+  flex: none;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--p-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--p-fg);
+  font-size: 13px;
+  outline: none;
+}
+.ngm-search:focus-visible {
+  border-color: var(--p-strong);
+}
+.ngm-note,
+.ngm-empty {
+  margin: 0;
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--p-fg2);
+}
+.ngm-list {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ngm-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px 5px 26px;
+  border-radius: 6px;
+  color: var(--p-fg2);
+  cursor: pointer;
+  outline: none;
+}
+.ngm-item[aria-disabled='true'] {
+  cursor: default;
+}
+.ngm-item:not([aria-disabled='true']):hover,
+.ngm-item:focus {
+  background: color-mix(in srgb, var(--p-fg) 6%, transparent);
+}
+.ngm-item[aria-selected='true'] {
+  background: color-mix(in srgb, var(--p-fg) 11%, transparent);
+  color: var(--p-fg);
+}
+.ngm-item:focus-visible {
+  outline: 2px solid var(--p-strong);
+  outline-offset: -2px;
+}
+.ngm-check {
+  position: absolute;
+  left: 8px;
+  display: grid;
+  color: var(--p-accent);
+}
+.ngm-check svg {
+  width: 13px;
+  height: 13px;
+}
+.ngm-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A row whose test is under way keeps its last value, muted to 32%, and a band passes over the
+   numbers. The band is placed from each number's right edge, where the numbers line up, and every
+   waiting row's animation shares one start time, so the band crosses the column as one upright
+   line. The Timeout label only dims. */
+.ngm-item .nh-ms {
+  transition: opacity 0.15s ease;
+}
+.ngm-item[data-waiting] .nh-ms:not(.nh-timeout) {
+  background: linear-gradient(
+      90deg,
+      color-mix(in srgb, currentColor 32%, transparent) 0 36%,
+      currentColor 50%,
+      color-mix(in srgb, currentColor 32%, transparent) 64% 100%
+    )
+    repeat-x;
+  background-size: 140px 100%;
+  background-position: right 140px top 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ngm-wave 1.25s linear infinite;
+}
+@keyframes ngm-wave {
+  from {
+    background-position: right 140px top 0;
+  }
+  to {
+    background-position: right 0 top 0;
+  }
+}
+.ngm-item[data-waiting] .nh-ms.nh-timeout {
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ngm[data-placed] {
+    animation: none;
+  }
+  .ngm-item[data-waiting] .nh-ms:not(.nh-timeout) {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    opacity: 0.32;
+  }
 }
 @media (max-width: 900px) {
   .nh-tiles {
@@ -1783,10 +2373,6 @@ img.nh-ico {
   justify-self: center;
   max-width: min(100%, 560px);
   margin-top: 4px;
-}
-.nm-servers {
-  width: min(100%, 560px);
-  text-align: left;
 }
 .nm-connect {
   margin-top: 16px;

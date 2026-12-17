@@ -81,7 +81,7 @@ const AdvancedSetting: React.FC = () => {
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost">
+              <Button size="icon-sm" variant="ghost" aria-label={t('mihomo.advancedSettings.unifiedDelayTip')}>
                 <MessageCircleQuestionMark className="text-lg" />
               </Button>
             </TooltipTrigger>
@@ -102,7 +102,7 @@ const AdvancedSetting: React.FC = () => {
         actions={
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost">
+              <Button size="icon-sm" variant="ghost" aria-label={t('mihomo.advancedSettings.tcpConcurrentTip')}>
                 <MessageCircleQuestionMark className="text-lg" />
               </Button>
             </TooltipTrigger>
