@@ -1,3 +1,27 @@
+## 1.5.5
+
+### New
+
+- Updated default skin, featuring enhanced design and UI.
+- On slower computers, you can turn off the new design for a simpler, lighter look: Settings, Appearance, Liquid Glass.
+- Pick a server right from Home: click a proxy group, or the server under the connection status.
+- Profiles is a compact list, one row per profile.
+
+### Improved
+
+- Mihomo core 1.19.35 ships by default.
+- Electron 44.12.2 with the latest security fixes.
+- Small interface improvements and tweaks.
+
+### Fixed
+
+- When TUN cannot start, Noctur tries once more, then turns it off and tells you why, instead of showing Connected without a working tunnel.
+- Core and connection errors show on every page, and as a system notification while the window is closed.
+- Your IP on Home shows on networks that block the usual lookup service.
+- macOS: in System Proxy mode, DNS follows your profile.
+- macOS: when the core has no permission to start TUN, Noctur tells you instead of turning TUN off silently.
+- Bug fixes.
+
 ## 1.5.1
 
 ### Fixed
